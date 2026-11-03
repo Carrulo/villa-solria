@@ -1753,6 +1753,12 @@ function BookingDetailModal({
   const [qPhone, setQPhone] = useState(booking.guest_phone || '');
   const [qEmail, setQEmail] = useState(booking.guest_email || '');
   const [qDoorCode, setQDoorCode] = useState('');
+  // Booking.com exports back-to-back reservations as one block, so the
+  // feed's dates can span two guests. The host narrows them to this
+  // guest's stay; each guest of the block is created on its own.
+  const [qCheckin, setQCheckin] = useState(booking.checkin_date);
+  const [qCheckout, setQCheckout] = useState(booking.checkout_date);
+  const [qGuests, setQGuests] = useState(String(booking.num_guests || ''));
   const [qInvoice, setQInvoice] = useState<InvoiceDetails | null>(null);
   const [qSubmitting, setQSubmitting] = useState(false);
   const [qError, setQError] = useState<string | null>(null);
@@ -1765,6 +1771,14 @@ function BookingDetailModal({
     }
     if (!qDoorCode.trim()) {
       setQError('Código da fechadura é obrigatório para enviar o guia');
+      return;
+    }
+    if (
+      qCheckin < booking.checkin_date ||
+      qCheckout > booking.checkout_date ||
+      qCheckout <= qCheckin
+    ) {
+      setQError(`As datas têm de ficar dentro de ${booking.checkin_date} → ${booking.checkout_date}`);
       return;
     }
     if (!externalMeta._externalSource || !externalMeta._externalRef) {
@@ -1780,9 +1794,9 @@ function BookingDetailModal({
           guest_name: qGuestName.trim(),
           guest_phone: qPhone.trim() || undefined,
           guest_email: qEmail.trim() || undefined,
-          checkin_date: booking.checkin_date,
-          checkout_date: booking.checkout_date,
-          num_guests: booking.num_guests || 1,
+          checkin_date: qCheckin,
+          checkout_date: qCheckout,
+          num_guests: Number(qGuests) || 1,
           total_price: 0,
           language: qLanguage,
           door_code: qDoorCode.trim(),
@@ -2008,6 +2022,48 @@ function BookingDetailModal({
                   value={qGuestName}
                   onChange={(e) => setQGuestName(e.target.value)}
                   placeholder="ex: Helena Silva"
+                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50"
+                />
+              </label>
+
+              <label className="block">
+                <span className="block text-xs text-gray-400 mb-1">Entrada</span>
+                <input
+                  type="date"
+                  value={qCheckin}
+                  min={booking.checkin_date}
+                  max={booking.checkout_date}
+                  onChange={(e) => setQCheckin(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50"
+                />
+              </label>
+
+              <label className="block">
+                <span className="block text-xs text-gray-400 mb-1">Saída</span>
+                <input
+                  type="date"
+                  value={qCheckout}
+                  min={booking.checkin_date}
+                  max={booking.checkout_date}
+                  onChange={(e) => setQCheckout(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50"
+                />
+              </label>
+
+              <p className="sm:col-span-2 -mt-1 text-[11px] text-gray-400 leading-relaxed">
+                O Booking junta reservas seguidas num só bloco. Se no extranet houver dois
+                hóspedes nestas datas, começa pelo que chega primeiro: põe só as datas dele e
+                depois abre outra vez este bloco para criar o seguinte.
+              </p>
+
+              <label className="block">
+                <span className="block text-xs text-gray-400 mb-1">Pessoas</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={6}
+                  value={qGuests}
+                  onChange={(e) => setQGuests(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50"
                 />
               </label>

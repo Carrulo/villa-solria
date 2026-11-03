@@ -277,13 +277,33 @@ export async function POST(req: Request) {
   // entries on /admin/cleaning ("ANGEL" + "CLOSED" on the same day).
   // Instead, UPDATE the existing iCal cleaning_task with the proper
   // guest_name + booking_id, and let the link block below finish wiring.
+  //
+  // Booking.com exports one event per run of closed nights, not per
+  // reservation: two guests back to back (Celia 6-8 Dec + Chen 8-9 Dec
+  // 2026) arrive as a single 6-9 Dec block with one cleaning on the 9th.
+  // The host splits it by creating each guest against the same ref. Only
+  // the guest who leaves on the block's last day adopts the iCal task;
+  // the others get a task of their own, owned by the booking and
+  // therefore out of the sync's reach.
+  let adoptsExternalTask = false;
   if (isEnrichingExternal) {
+    const { data: externalTask } = await supabase
+      .from('cleaning_tasks')
+      .select('cleaning_date')
+      .eq('external_source', body.link_external!.external_source!)
+      .eq('external_ref', body.link_external!.external_ref!)
+      .maybeSingle();
+    adoptsExternalTask = !externalTask || externalTask.cleaning_date === checkout_date;
+  }
+
+  if (isEnrichingExternal && adoptsExternalTask) {
     await supabase
       .from('cleaning_tasks')
       .update({
         booking_id: bookingId,
         guest_name,
         num_guests,
+        checkin_date,
         cleaning_fee_snapshot: baseFee,
       })
       .eq('external_source', body.link_external!.external_source!)
@@ -328,6 +348,7 @@ export async function POST(req: Request) {
     | { external_source?: string; external_ref?: string }
     | undefined;
   if (
+    adoptsExternalTask &&
     linkExt &&
     (linkExt.external_source === 'airbnb_ical' ||
       linkExt.external_source === 'booking_ical' ||

@@ -350,7 +350,11 @@ async function syncSource(
             })
             .eq('external_source', row.external_source)
             .eq('external_ref', row.external_ref)
-            .eq('cleaning_date', row.cleaning_date);
+            .eq('cleaning_date', row.cleaning_date)
+            // A task a booking has adopted carries that guest's own
+            // check-in. The feed's is the start of the whole block, which
+            // differs when Booking merged back-to-back reservations.
+            .is('booking_id', null);
         }
       }
     } catch (err) {
