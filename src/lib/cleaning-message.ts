@@ -177,8 +177,10 @@ export function buildCleaningMessage({
     lines.push(`Entra: ${arriving ? arriving : 'hóspede novo'}, a partir das ${CHECKIN_HOUR}${until}`);
     lines.push(`⏱ *A limpeza tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}.*`);
   } else {
-    lines.push('Não entra ninguém a seguir.');
-    lines.push('Mesmo assim deixamos a casa pronta — pode ser sem pressa de horário.');
+    lines.push('Para já não entra ninguém a seguir.');
+    // The house is always on sale: a same-day booking can land after she
+    // starts (one came in at 18h for that night on 28 Nov 2026).
+    lines.push(`Mas pode entrar reserva de última hora — convém deixar a casa pronta até às ${CHECKIN_HOUR}.`);
   }
 
   // 2. Rooms + linen. Skipping unused rooms is the point: no need to
@@ -306,7 +308,7 @@ export function buildUpcomingMessage(
     lines.push(
       u.isTurn
         ? `• ${formatPtDate(u.cleaning_date)} — entra gente no mesmo dia${people}, tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}`
-        : `• ${formatPtDate(u.cleaning_date)} — sem entrada a seguir, sem pressa de horário`
+        : `• ${formatPtDate(u.cleaning_date)} — sem entrada marcada; se possível pronta até às ${CHECKIN_HOUR} (pode entrar reserva de última hora)`
     );
   }
   lines.push('');
