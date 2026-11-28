@@ -61,7 +61,7 @@ O Airbnb funciona em "host-only": o hóspede vê **"sem taxas adicionais"** e o 
 
 ## 3. O site (villasolria.com)
 1. 🔧 **Já corrigido:** o topo do site mostrava **"9.8/10 Booking.com"**, e hoje o Booking mostra **9,3 com 14 comentários**. Mudei para 9,3/14 nas definições, porque mostrar uma nota mais alta do que a real é arriscado. A nota do Airbnb no site (4,96) também convém confirmar, porque o anúncio mostra 4,9.
-2. **Falta dizer porque se deve reservar directo.** O site é 7 a 15% mais barato que o Booking e o Airbnb, e isso não aparece em lado nenhum. Uma faixa do tipo *"Reserve directo: pague menos 8–15% do que no Booking e no Airbnb"* é provavelmente a mudança no site com mais impacto na conversão. Depois de o VRBO ser corrigido, a frase fica verdadeira para todos os canais.
+2. ~~Falta dizer porque se deve reservar directo.~~ **Correcção (29 Nov): a faixa "Reserve direto e poupe até 20%" já existia, mas a meio da página; passou também para o topo, junto ao preço.** O site é 7 a 15% mais barato que o Booking e o Airbnb, e isso não aparece em lado nenhum. Uma faixa do tipo *"Reserve directo: pague menos 8–15% do que no Booking e no Airbnb"* é provavelmente a mudança no site com mais impacto na conversão. Depois de o VRBO ser corrigido, a frase fica verdadeira para todos os canais.
 3. **O subtítulo do topo lê-se mal** ("Acorde com a Ria à porta…"): texto claro sobre o céu claro da fotografia. Pôr uma sombra ou escurecer a imagem.
 4. **Pendentes antigos:**
    - redirect `www` → `villasolria.com` na Vercel;
@@ -93,3 +93,11 @@ O Airbnb funciona em "host-only": o hóspede vê **"sem taxas adicionais"** e o 
 | 5 | Descrição própria + "3 de 6" informações | Booking | 20 min |
 | 6 | Faixa "reserve directo e poupe" | Site | eu faço |
 | 7 | Sessão de fotos ao pôr-do-sol | — | 1 tarde |
+
+---
+
+## 6. Feito a 29 Nov
+- Câmara exterior declarada no **Airbnb** ("Existe uma câmara de segurança no exterior", com descrição: entrada, porta e fachada, só imagem, 7 dias, nenhuma no interior) e no **Booking** ("CCTV no exterior da propriedade: Sim"). **VRBO por fazer**: é preciso iniciar sessão no portal de parceiros.
+- **Fotos Airbnb**: o mosaico abre com vista aérea → deck → pérgola com vista → sala → quarto principal.
+- **Fotos Booking**: "Organização Inteligente" desligada; ordem nova: vista aérea → deck → pérgola → sala → quarto principal → varanda com vista → jardim → vista aérea do mar.
+- **Site**: nota do Booking passou a vir das definições (9,3 · 14) em todo o lado; "Reserve direto e poupe até 20%" junto ao preço no topo; subtítulo do topo com sombra para se ler.
