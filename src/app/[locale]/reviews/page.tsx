@@ -77,7 +77,7 @@ export default async function ReviewsPage({ params }: Props) {
             <div className="text-left">
               <p className="text-sm font-medium text-gray-900">Booking.com</p>
               <p className="text-xs text-gray-500">
-                {bookingScore?.count ? `${avgRating}/10 · ${tRatings('reviews', { count: bookingScore.count })}` : t('rating')}
+                {bookingScore?.count ? `${avgRating}/10 · ${tRatings('reviews', { count: bookingScore.count })}` : t('rating', { score: avgRating })}
               </p>
             </div>
           </div>

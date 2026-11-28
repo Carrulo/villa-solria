@@ -119,11 +119,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const host = await getTranslations({ locale, namespace: 'host' });
   const area = await getTranslations({ locale, namespace: 'area' });
 
+  // One source for the Booking score (settings, editable in /admin/settings):
+  // the badges, these cards and the JSON-LD all read it. It was hard-coded
+  // as 9.8 in the translations and drifted from the real 9.3.
+  const bookingScore = (await getChannelRatings()).find((c) => c.name === 'Booking.com');
+  const score = bookingScore?.rating ?? '9.3';
+
   const features = [
     { icon: BedDouble, title: f('bedrooms'), desc: f('bedroomsDesc') },
     { icon: Waves, title: f('riaFormosa'), desc: f('riaFormosaDesc') },
     { icon: Umbrella, title: f('beach'), desc: f('beachDesc') },
-    { icon: Star, title: f('rating'), desc: f('ratingDesc') },
+    { icon: Star, title: f('rating', { score }), desc: f('ratingDesc') },
   ];
 
   // Fetch reviews from Supabase
@@ -158,8 +164,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // JSON-LD rating: the Booking.com score and its review count, the same
   // figure the badges show. Averaging this table instead would have
   // reported 10/10 from a single review once guests start leaving them here.
-  const bookingScore = (await getChannelRatings()).find((c) => c.name === 'Booking.com');
-  const jsonLdRatingValue = bookingScore?.rating ?? '9.8';
+  const jsonLdRatingValue = score;
   const jsonLdRatingCount = String(bookingScore?.count ?? 3);
 
   // Fetch current season price (active today) — fallback to lowest
@@ -268,18 +273,24 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
             Villa Solria
           </h1>
-          <p className="text-xl sm:text-2xl text-sand font-light mb-4">
+          <p className="text-xl sm:text-2xl text-sand font-light mb-4 [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
             {t('tagline')}
           </p>
-          <p className="text-white/70 text-base sm:text-lg max-w-2xl mx-auto mb-6">
+          <p className="text-white/90 text-base sm:text-lg max-w-2xl mx-auto mb-6 [text-shadow:0_1px_10px_rgba(0,0,0,0.6)]">
             {t('subtitle')}
           </p>
 
           {lowestPrice && (
-            <p className="text-2xl sm:text-3xl font-bold text-sand mb-8">
+            <p className="text-2xl sm:text-3xl font-bold text-sand mb-3 [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
               {t('fromPrice', { price: String(lowestPrice) })}
             </p>
           )}
+          {/* The site is the cheapest channel; say so where the price is
+              read, not only in the banner further down the page. */}
+          <p className="inline-flex items-center gap-2 mb-8 px-4 py-1.5 rounded-full bg-emerald-600/90 text-white text-sm sm:text-base font-medium shadow-lg">
+            <BadgePercent size={18} aria-hidden />
+            {t('saveBanner', { percent: savingsPercent })}
+          </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
@@ -424,7 +435,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             </h2>
             <div className="inline-flex items-center gap-2 bg-accent/10 px-4 py-2 rounded-full">
               <Star size={16} className="text-accent fill-accent" />
-              <span className="text-accent font-semibold">{r('rating')}</span>
+              <span className="text-accent font-semibold">{r('rating', { score })}</span>
             </div>
           </Reveal>
           <Reveal stagger staggerDelay={0.12} className="grid grid-cols-1 md:grid-cols-3 gap-6">

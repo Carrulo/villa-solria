@@ -50,7 +50,7 @@
     "riaFormosaDesc": "Deck, garden and balcony facing directly the Ria Formosa",
     "beach": "Island beach",
     "beachDesc": "Boat from the neighbouring hotel — three minutes across the ria, all ages",
-    "rating": "9.8/10",
+    "rating": "{score}/10",
     "ratingDesc": "Rating on Booking.com"
   },
   "home": {
@@ -331,7 +331,7 @@
     "title": "Reviews",
     "subtitle": "What our guests say",
     "verifiedStay": "Verified stay",
-    "rating": "9.8/10 on Booking.com",
+    "rating": "{score}/10 on Booking.com",
     "review1Name": "Ana",
     "review1Country": "Portugal",
     "review1Text": "Modern and comfortable house with a lovely terrace. The beds are great. The kitchen is small but functional and well equipped. Quiet location with wonderful views of the Ria.",

@@ -50,7 +50,7 @@
     "riaFormosaDesc": "Deck, jardim e varanda com vista directa para a Ria Formosa",
     "beach": "Praia da Ilha",
     "beachDesc": "Barco do hotel vizinho — três minutos pela ria, todas as idades",
-    "rating": "9.8/10",
+    "rating": "{score}/10",
     "ratingDesc": "Avaliação no Booking.com"
   },
   "home": {
@@ -331,7 +331,7 @@
     "title": "Avaliações",
     "subtitle": "O que dizem os nossos hóspedes",
     "verifiedStay": "Estadia verificada",
-    "rating": "9.8/10 no Booking.com",
+    "rating": "{score}/10 no Booking.com",
     "review1Name": "Ana",
     "review1Country": "Portugal",
     "review1Text": "Casa moderna e confortável, com um lindo terraço. As camas são ótimas. A cozinha é pequena, mas funcional e bem equipada. Localização tranquila com vistas maravilhosas para a Ria.",
