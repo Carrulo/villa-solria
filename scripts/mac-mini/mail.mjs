@@ -51,6 +51,53 @@ function ptDate(s) {
   return `${m[3]}-${String(mon).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
 }
 
+// Airbnb writes dates without a year ("28 de set."): take the first
+// occurrence on or after the email's own date (a week of slack for
+// emails about stays that just started).
+function dayMonth(s, refIso, notBefore) {
+  const m = (s || "").match(/(\d{1,2}) de ([a-zç]+)\.?(?: de (\d{4}))?/i);
+  if (!m) return null;
+  const mon = MONTHS[m[2].toLowerCase().slice(0, 3)];
+  if (!mon) return null;
+  const mk = (y) => `${y}-${String(mon).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if (m[3]) return mk(m[3]);
+  const floor = notBefore || new Date(Date.parse(refIso) - 7 * 86400000).toISOString().slice(0, 10);
+  let y = Number(refIso.slice(0, 4));
+  while (mk(y) < floor) y++;
+  return mk(y);
+}
+// "5 adultos, 1 bebê" → 5; "2 adultos, 0 crianças" → 2. Babies sleep in the cot.
+function headCount(s) {
+  const a = (s || "").match(/(\d+)\s*adult/i);
+  const c = (s || "").match(/(\d+)\s*crian/i);
+  return a ? Number(a[1]) + (c ? Number(c[1]) : 0) : null;
+}
+const field = (body, label) => {
+  // Label alone at the start of a line: "informações de check-in" mid-sentence must not match.
+  const m = body.match(new RegExp("(?:^|\\n)[ \\t]*" + label + "[ \\t]*:?[ \\t]*\\n\\s*([^\\n]+)", "i"));
+  return m ? m[1].trim() : null;
+};
+async function bodyText(token, id) {
+  const full = await graph(token, `/me/messages/${id}?$select=body`, true);
+  return (full.body?.content || "").replace(/\r/g, "").replace(/\n\s*\n/g, "\n");
+}
+async function upsert(db, r, at) {
+  await db.query(
+    `insert into channel_reservations (source, channel_ref, checkin, checkout, guest_name, num_guests, status, last_subject, updated_at)
+     values ($1, $2, $3, $4, $5, $6, coalesce($7, 'confirmed'), $8, $9)
+     on conflict (source, channel_ref) do update set
+       checkin    = coalesce(excluded.checkin, channel_reservations.checkin),
+       checkout   = coalesce(excluded.checkout, channel_reservations.checkout),
+       guest_name = coalesce(excluded.guest_name, channel_reservations.guest_name),
+       num_guests = coalesce(excluded.num_guests, channel_reservations.num_guests),
+       status     = case when $7 is not null and channel_reservations.updated_at <= excluded.updated_at
+                         then excluded.status else channel_reservations.status end,
+       last_subject = coalesce(excluded.last_subject, channel_reservations.last_subject),
+       updated_at = greatest(channel_reservations.updated_at, excluded.updated_at)`,
+    [r.source, r.ref, r.checkin, r.checkout || null, r.name || null, r.guests ?? null, r.status || null, r.subject ? r.subject.slice(0, 200) : null, at]
+  );
+}
+
 // Booking signs its mail; a spoofed From fails DMARC. Only trust what passes.
 async function authentic(token, id, domain) {
   const m = await graph(token, `/me/messages/${id}?$select=internetMessageHeaders`);
@@ -99,6 +146,54 @@ async function main() {
             [m[2], checkin, kind, subject.slice(0, 200), msg.receivedDateTime]
           );
           counts.booking++;
+          continue;
+        }
+
+        if (from === "automated@airbnb.com") {
+          const conf = subject.match(/^Reserva confirmada - (.+?) chega em /i);
+          const canc = subject.match(/^Cancelado: reserva (HM[A-Z0-9]{6,12}) de (.+?)\s*[\u2010-\u2015-]\s*(\d.+)$/i);
+          if (!conf && !canc) {
+            if (/HM[A-Z0-9]{8}/.test(subject) && !/^Recusado:/i.test(subject)) alerts.push(`Email do Airbnb que não sei ler: "${subject}"`);
+            continue;
+          }
+          if (!(await authentic(token, msg.id, "airbnb.com"))) { counts.skipped++; alerts.push(`Email "Airbnb" sem DMARC válido, ignorado: "${subject}"`); continue; }
+          if (canc) {
+            const checkin = dayMonth(canc[2], msg.receivedDateTime);
+            if (!checkin) { alerts.push(`Data ilegível: "${subject}"`); continue; }
+            await upsert(db, { source: "airbnb", ref: canc[1], checkin, status: "cancelled", subject }, msg.receivedDateTime);
+          } else {
+            const body = await bodyText(token, msg.id);
+            const ref = (body.match(/C[óo]digo de confirma[çc][ãa]o\s*\n?\s*(HM[A-Z0-9]{6,12})/i) || [])[1];
+            const checkin = dayMonth(field(body, "Check-in"), msg.receivedDateTime);
+            const checkout = checkin ? dayMonth(field(body, "Checkout"), msg.receivedDateTime, checkin) : null;
+            if (!ref || !checkin) { alerts.push(`Reserva Airbnb sem código ou data: "${subject}"`); continue; }
+            await upsert(db, { source: "airbnb", ref, checkin, checkout, name: conf[1].trim(), guests: headCount(field(body, "Hóspedes")), status: "confirmed", subject }, msg.receivedDateTime);
+          }
+          counts.airbnb = (counts.airbnb || 0) + 1;
+          continue;
+        }
+
+        if (from === "sender@messages.homeaway.com" || from.endsWith("@vrbo.com") && /reserva|cancel/i.test(subject)) {
+          const conf = subject.match(/^Reserva (?:Imediata |confirmada )?de (.+?): (\d{1,2})\/(\d{1,2})(?:\/(\d{4}))? - (\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+          const cancelled = /cancel/i.test(subject);
+          if (!conf && !cancelled) continue; // guest chat, reviews, newsletters
+          if (!(await authentic(token, msg.id, "homeaway.com")) && !(await authentic(token, msg.id, "vrbo.com"))) { counts.skipped++; alerts.push(`Email "VRBO" sem DMARC válido, ignorado: "${subject}"`); continue; }
+          const body = await bodyText(token, msg.id);
+          const ref = (body.match(/N[úu]mero de Reserva\s*\n?\s*(HA-[A-Z0-9]+)/i) || body.match(/\b(HA-[A-Z0-9]{5,})\b/) || [])[1];
+          if (!ref) { alerts.push(`Email do VRBO sem número de reserva: "${subject}"`); continue; }
+          if (conf) {
+            const [, name, d1, m1, y1, d2, m2, y2] = conf;
+            const yIn = y1 || (Number(m1) > Number(m2) ? Number(y2) - 1 : y2);
+            const iso = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            await upsert(db, { source: "vrbo", ref, checkin: iso(yIn, m1, d1), checkout: iso(y2, m2, d2), name: name.trim(), guests: headCount(field(body, "Hóspedes")), status: cancelled ? "cancelled" : "confirmed", subject }, msg.receivedDateTime);
+          } else {
+            // No cancellation seen yet to learn the format from: record it if
+            // we already know the reservation, otherwise ask the owner.
+            const known = await db.query(`select 1 from channel_reservations where source = 'vrbo' and channel_ref = $1`, [ref]);
+            if (known.rowCount) await db.query(`update channel_reservations set status = 'cancelled', last_subject = $2, updated_at = $3 where source = 'vrbo' and channel_ref = $1`, [ref, subject.slice(0, 200), msg.receivedDateTime]);
+            alerts.push(`VRBO: cancelamento ${ref} — "${subject}" (formato novo, confirma no VRBO)`);
+          }
+          counts.vrbo = (counts.vrbo || 0) + 1;
           continue;
         }
 
