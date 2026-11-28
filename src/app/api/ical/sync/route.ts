@@ -335,19 +335,42 @@ async function syncSource(
           (r: { external_ref: string | null; cleaning_date: string }) => `${r.external_ref}|${r.cleaning_date}`
         )
       );
-      for (const row of cleaningRows) {
+
+      // A block the host already split into real bookings (Booking merges
+      // back-to-back guests into one event) can come back under a new UID
+      // — e.g. once the first guest checks in and drops off the feed. The
+      // guest leaving on the block's last day already owns that cleaning
+      // through their booking, so a fresh feed row would be a duplicate
+      // task and a false "Nova reserva" alert.
+      const channel = source.replace(/_ical$/, '');
+      const { data: ownedStays } = await supabase
+        .from('bookings')
+        .select('checkin_date, checkout_date')
+        .eq('source', channel)
+        .in('status', ['confirmed', 'pending_payment'])
+        .gte('checkout_date', today);
+      const coveredByBooking = (row: { checkin_date: string; stay_checkout_date: string }) =>
+        (ownedStays || []).some(
+          (b: { checkin_date: string; checkout_date: string }) =>
+            b.checkout_date === row.stay_checkout_date && b.checkin_date >= row.checkin_date
+        );
+      const freshRows = cleaningRows.filter(
+        (row) => knownKeys.has(`${row.external_ref}|${row.cleaning_date}`) || !coveredByBooking(row)
+      );
+
+      for (const row of freshRows) {
         if (knownKeys.has(`${row.external_ref}|${row.cleaning_date}`)) continue;
         if (row.stay_checkout_date <= today) continue;
         await sendTelegramNotification(buildNewChannelStayMessage(source, row.checkin_date, row.stay_checkout_date, today));
       }
 
-      if (cleaningRows.length > 0) {
+      if (freshRows.length > 0) {
         // ignoreDuplicates: true → only insert new rows, leave existing
         // ones untouched. This preserves admin-edited guest_name and
         // team-entered rooms_with_laundry between syncs.
         await supabase
           .from('cleaning_tasks')
-          .upsert(cleaningRows, {
+          .upsert(freshRows, {
             onConflict: 'external_source,external_ref,cleaning_date',
             ignoreDuplicates: true,
           });

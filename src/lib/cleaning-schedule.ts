@@ -35,8 +35,12 @@ export async function loadCleaningSchedule(
   const arrivals = new Map<string, number | null>();
   for (const t of rows) if (t.checkin_date) arrivals.set(t.checkin_date, t.num_guests ?? null);
 
+  // One house, one cleaning per day: two rows on the same date (a feed
+  // row next to a booking-owned one) are still one job for her.
+  const seen = new Set<string>();
   return rows
     .sort((a, b) => a.cleaning_date.localeCompare(b.cleaning_date))
+    .filter((t) => (seen.has(t.cleaning_date) ? false : (seen.add(t.cleaning_date), true)))
     .map((t) => ({
       cleaning_date: t.cleaning_date,
       isTurn: arrivals.has(t.cleaning_date),
