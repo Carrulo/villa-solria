@@ -101,3 +101,31 @@ O Airbnb funciona em "host-only": o hóspede vê **"sem taxas adicionais"** e o 
 - **Fotos Airbnb**: o mosaico abre com vista aérea → deck → pérgola com vista → sala → quarto principal.
 - **Fotos Booking**: "Organização Inteligente" desligada; ordem nova: vista aérea → deck → pérgola → sala → quarto principal → varanda com vista → jardim → vista aérea do mar.
 - **Site**: nota do Booking passou a vir das definições (9,3 · 14) em todo o lado; "Reserve direto e poupe até 20%" junto ao preço no topo; subtítulo do topo com sombra para se ler.
+
+---
+
+## 7. Boas práticas (fontes oficiais das plataformas + guias do sector) aplicadas à casa
+
+| Regra | Fonte | Como estamos |
+|---|---|---|
+| **Fotos na horizontal** (landscape). O Airbnb corta em quadrado na pesquisa e mostra a página em horizontal; o VRBO pede horizontal | [Airbnb](https://www.airbnb.com/resources/hosting-services/a/how-to-select-and-add-high-quality-photos-715), [VRBO](https://help.vrbo.com/articles/Vrbo-photo-guidelines) | ⚠️ Muitas fotos estão **na vertical** (896×1195), incluindo o deck, a pérgola e a sala, que acabámos de pôr no topo. São cortadas no mosaico |
+| **Resolução**: Booking ≥ 2048 px de largura; VRBO no mínimo 1024×683, ideal 3840×2160 | [Booking (requisitos)](https://partnerhelp.booking.com/hc/en-gb/articles/360002064368), [Lodgify/VRBO](https://www.lodgify.com/guides/vrbo/host-requirements/) | ⚠️ 17 fotos marcadas pelo Booking como de baixa qualidade (896–1200 px) |
+| **Capa**: horizontal, simples, centrada, com margem para cortar em quadrado | [Airbnb](https://www.airbnb.com/resources/hosting-services/a/how-to-select-and-add-high-quality-photos-715) | ✅ Vista aérea. Ficaria mais forte uma foto da casa vista da Ria ao pôr-do-sol |
+| **As 5 primeiras são as que mais se vêem**; cada uma deve mostrar um tipo diferente (exterior, vista, sala, quarto, deck) | [Airbnb](https://airbnb.com/help/article/477), [Guesty](https://guesty.com/?p=673) | ✅ Feito a 29 Nov no Airbnb e no Booking |
+| **Legenda em todas as fotos** | [Airbnb](https://www.airbnb.com/resources/hosting-homes/a/715?locale=en) | ❌ Quase nenhuma tem legenda |
+| **Ordem como uma visita**: exterior → sala → cozinha → quartos → casas de banho | [Airbnb (tour)](https://airbnb.com/resources/hosting-homes/a/how-to-organize-listing-photos-into-a-home-tour-456), [Book on the Bright Side](https://bookonthebrightside.com/vacation-rental-blog/how-to-take-stunning-airbnb-vrbo-photos-that-attract-more-guests) | 🟡 No Airbnb o tour já organiza por divisão; no Booking a seguir ao top 8 a ordem é a antiga |
+| **Título de ~50 caracteres**: local + tipo + o que a distingue | [Houfy](https://www.houfy.com/blog/how-to-write-the-perfect-vacation-rental-listing-title), [PriceLabs](https://hello.pricelabs.co/blog/optimize-airbnb-listing-content-quality/) | 🟡 O Airbnb mostra "Cabanas de Tavira – Algarve" |
+| **Descrição de 150–250 palavras** que não promete demais e responde às dúvidas antes de surgirem | [Hospitable](https://hospitable.com/vacation-rental-description-examples), [Hostaway](https://www.hostaway.com/blog/vacation-rental-listing-descriptions-that-convert/) | 🟡 Longa. "Primeira linha" e "ar condicionado central" baixam a Precisão. Falta dizer que o jardim não é vedado e que a piscina do hotel é só para maiores de 14 anos (no VRBO isto já está) |
+
+### Lista para uma sessão de fotos (meia tarde + pôr-do-sol)
+Tudo **na horizontal**, telemóvel à altura do peito, linhas verticais direitas, todas as luzes acesas, nada em cima das bancadas, camas feitas com as almofadas laranja.
+1. **A casa vista do jardim/Ria ao pôr-do-sol, com as luzes de dentro acesas.** É a futura capa.
+2. Deck com a mesa posta e a Ria ao fundo.
+3. A vista da varanda do quarto principal (as cadeiras vermelhas e a Ria).
+4. Sala inteira, tirada do canto mais afastado (uma só foto boa em vez de 9 parecidas).
+5. Quarto principal com a porta da varanda aberta e a vista.
+6. Quarto de casal e quarto duplo (uma foto cada, de canto a canto).
+7. Cozinha e zona de refeições.
+8. Cada casa de banho, uma foto.
+9. Drone: a casa marcada em relação à Ria e ao cais do barco.
+10. Detalhes: barco para a Ilha, cais, praia, pôr-do-sol (servem para a zona envolvente).
