@@ -1,4 +1,5 @@
 import { createServerClient } from './supabase-server';
+import { queueWhatsApp, telegramToWhatsApp } from './whatsapp-outbox';
 
 /**
  * Send a Telegram notification to the property owner.
@@ -20,11 +21,17 @@ export async function sendTelegramNotification(message: string): Promise<void> {
     const { data: rows } = await supabase
       .from('settings')
       .select('key, value')
-      .in('key', ['telegram_bot_token', 'telegram_chat_id']);
+      .in('key', ['telegram_bot_token', 'telegram_chat_id', 'notify_owner_whatsapp']);
 
     const settings: Record<string, string> = {};
     for (const row of rows ?? []) {
       settings[row.key] = typeof row.value === 'string' ? row.value : String(row.value ?? '');
+    }
+
+    // Every owner alert also goes to WhatsApp when a number is set
+    // (/admin/settings). Telegram stays as the fallback channel.
+    if (settings['notify_owner_whatsapp']) {
+      await queueWhatsApp(settings['notify_owner_whatsapp'], telegramToWhatsApp(message));
     }
 
     const botToken = settings['telegram_bot_token'] || process.env.TELEGRAM_BOT_TOKEN;
