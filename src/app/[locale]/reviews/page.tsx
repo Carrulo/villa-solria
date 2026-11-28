@@ -54,7 +54,7 @@ export default async function ReviewsPage({ params }: Props) {
   // and Facebook on different scales — under that label.
   const tRatings = await getTranslations({ locale, namespace: 'channelRatings' });
   const bookingScore = (await getChannelRatings()).find((c) => c.name === 'Booking.com');
-  const avgRating = bookingScore?.rating ?? '9.8';
+  const avgRating = bookingScore?.rating ?? '9.3';
 
   return (
     <div className="py-12 lg:py-20">
