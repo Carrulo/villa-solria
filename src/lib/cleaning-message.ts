@@ -280,14 +280,22 @@ export function buildCleaningMessage({
  */
 export function buildUpcomingMessage(
   upcoming: UpcomingCleaning[],
-  cleanerName?: string | null
+  cleanerName?: string | null,
+  opts: {
+    /** Lines shown between the greeting and the list (what changed). */
+    intro?: string[];
+    /** Bullet override per date, e.g. '🆕' for a cleaning that just came in. */
+    marks?: Map<string, string>;
+  } = {}
 ): string {
   const name = (cleanerName || '').trim();
   if (upcoming.length === 0) {
-    return `Olá${name ? ` ${name}` : ''}! Para já não há limpezas marcadas. Aviso assim que entrar alguma reserva.`;
+    const none = `Olá${name ? ` ${name}` : ''}! Para já não há limpezas marcadas. Aviso assim que entrar alguma reserva.`;
+    return opts.intro?.length ? [...opts.intro, '', none].join('\n') : none;
   }
   const lines: string[] = [
     ...greeting(cleanerName),
+    ...(opts.intro?.length ? [...opts.intro, ''] : []),
     '🧹 *Próximas limpezas — Villa Solria*',
     '',
   ];
@@ -305,10 +313,11 @@ export function buildUpcomingMessage(
       month = m;
     }
     const people = u.nextGuests ? ` (entram ${u.nextGuests} pessoas)` : '';
+    const bullet = opts.marks?.get(u.cleaning_date) ?? '•';
     lines.push(
       u.isTurn
-        ? `• ${formatPtDate(u.cleaning_date)} — entra gente no mesmo dia${people}, tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}`
-        : `• ${formatPtDate(u.cleaning_date)} — sem entrada marcada; se possível pronta até às ${CHECKIN_HOUR} (pode entrar reserva de última hora)`
+        ? `${bullet} ${formatPtDate(u.cleaning_date)} — entra gente no mesmo dia${people}, tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}`
+        : `${bullet} ${formatPtDate(u.cleaning_date)} — sem entrada marcada; se possível pronta até às ${CHECKIN_HOUR} (pode entrar reserva de última hora)`
     );
   }
   lines.push('');
