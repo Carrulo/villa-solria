@@ -435,12 +435,22 @@ export default function AdminCleaningPage() {
   // One message with every cleaning still ahead, for when she asks
   // "what have I got coming up?".
   const upcomingWhatsAppHref = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    // This month and the next in full, so she can organise her weeks.
+    const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 0))
+      .toISOString()
+      .slice(0, 10);
+    const arrivals = new Map<string, number | null>();
+    for (const t of tasks) if (t.checkin_date) arrivals.set(t.checkin_date, t.num_guests ?? null);
     const upcoming: UpcomingCleaning[] = [...tasks]
-      .filter((t) => t.cleaning_date >= today && !t.cleaning_done)
+      .filter((t) => t.cleaning_date >= today && t.cleaning_date <= until && !t.cleaning_done)
       .sort((a, b) => a.cleaning_date.localeCompare(b.cleaning_date))
-      .slice(0, 8)
-      .map((t) => ({ cleaning_date: t.cleaning_date, isTurn: !!sequenceInfo[t.id]?.isTurn }));
+      .map((t) => ({
+        cleaning_date: t.cleaning_date,
+        isTurn: !!sequenceInfo[t.id]?.isTurn,
+        nextGuests: arrivals.get(t.cleaning_date) ?? null,
+      }));
     return whatsAppLink(cleanerPhone, buildUpcomingMessage(upcoming, cleanerName));
   }, [tasks, sequenceInfo, cleanerPhone, cleanerName]);
 
@@ -498,7 +508,7 @@ export default function AdminCleaningPage() {
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition-colors text-sm font-medium"
-              title="Manda à empregada a lista das próximas limpezas"
+              title="Manda à empregada, por WhatsApp, as limpezas deste mês e do próximo"
             >
               <MessageCircle size={14} />
               Próximas limpezas

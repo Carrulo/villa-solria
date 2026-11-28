@@ -77,6 +77,8 @@ function cotSuffix(n: number, needsCot: boolean): string {
 export interface UpcomingCleaning {
   cleaning_date: string;
   isTurn: boolean;
+  /** Head count of the group arriving that day, when the channel gave one. */
+  nextGuests?: number | null;
 }
 
 const WEEKDAYS = [
@@ -287,10 +289,23 @@ export function buildUpcomingMessage(
     '🧹 *Próximas limpezas — Villa Solria*',
     '',
   ];
+  let month = '';
   for (const u of upcoming) {
+    // A month or more at a time is what she plans her work around, so
+    // break the list where the month changes.
+    const m = new Date(`${u.cleaning_date}T00:00:00Z`).toLocaleDateString('pt-PT', {
+      month: 'long',
+      timeZone: 'UTC',
+    });
+    if (m !== month) {
+      if (month) lines.push('');
+      lines.push(`*${m.charAt(0).toUpperCase()}${m.slice(1)}*`);
+      month = m;
+    }
+    const people = u.nextGuests ? ` (entram ${u.nextGuests} pessoas)` : '';
     lines.push(
       u.isTurn
-        ? `• ${formatPtDate(u.cleaning_date)} — entra gente no mesmo dia, tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}`
+        ? `• ${formatPtDate(u.cleaning_date)} — entra gente no mesmo dia${people}, tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}`
         : `• ${formatPtDate(u.cleaning_date)} — sem entrada a seguir, sem pressa de horário`
     );
   }
