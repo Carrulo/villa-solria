@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase-server';
+import { sendTelegramNotification } from '@/lib/telegram';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -326,6 +327,20 @@ async function syncSource(
           .eq('cleaning_date', row.cleaning_date);
       }
 
+      // Channel reservations used to reach only the admin bell. A same-day
+      // Booking stay on 28 Nov 2026 went unseen for three hours until the
+      // guest wrote again. Tell the owner on Telegram, as site bookings do.
+      const knownKeys = new Set(
+        (existingRows || []).map(
+          (r: { external_ref: string | null; cleaning_date: string }) => `${r.external_ref}|${r.cleaning_date}`
+        )
+      );
+      for (const row of cleaningRows) {
+        if (knownKeys.has(`${row.external_ref}|${row.cleaning_date}`)) continue;
+        if (row.stay_checkout_date <= today) continue;
+        await sendTelegramNotification(buildNewChannelStayMessage(source, row.checkin_date, row.stay_checkout_date, today));
+      }
+
       if (cleaningRows.length > 0) {
         // ignoreDuplicates: true → only insert new rows, leave existing
         // ones untouched. This preserves admin-edited guest_name and
@@ -366,6 +381,27 @@ async function syncSource(
     const message = err instanceof Error ? err.message : 'unknown error';
     return { events: 0, dates_blocked: 0, error: message };
   }
+}
+
+function buildNewChannelStayMessage(
+  source: 'airbnb_ical' | 'booking_ical' | 'vrbo_ical',
+  checkin: string,
+  checkout: string,
+  today: string
+): string {
+  const label = source === 'airbnb_ical' ? 'Airbnb' : source === 'vrbo_ical' ? 'VRBO' : 'Booking';
+  const nights = Math.round(
+    (new Date(`${checkout}T00:00:00Z`).getTime() - new Date(`${checkin}T00:00:00Z`).getTime()) / 86_400_000
+  );
+  const fmt = (d: string) =>
+    new Date(`${d}T00:00:00Z`).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const lines = [
+    `🛎️ Nova reserva ${label}`,
+    `${fmt(checkin)} → ${fmt(checkout)} (${nights} ${nights === 1 ? 'noite' : 'noites'})`,
+  ];
+  if (checkin <= today) lines.push('⚠️ Entrada HOJE');
+  lines.push(`Nome e contacto na app do ${label}.`);
+  return lines.join('\n');
 }
 
 export async function GET() {
