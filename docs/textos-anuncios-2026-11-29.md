@@ -116,4 +116,4 @@ Mesmo texto do Airbnb. O Booking traduz automaticamente para as outras línguas.
 - **Legendas das fotos**: ainda por pôr.
 
 ### 29 Nov — correcção pendente nas plataformas
-Mesa do deck é redonda, para **4**; a mesa branca de jantar (dentro) leva **6**. Texto acima já corrigido; falta aplicar no Airbnb, VRBO e perfil do Booking.
+Mesa do deck é redonda, para **4**; a mesa branca de jantar (dentro) leva **6**. Corrigido a 29 Nov no Airbnb (Descrição + A sua propriedade, PT/EN), VRBO (base + English translation) e perfil de anfitrião do Booking.
