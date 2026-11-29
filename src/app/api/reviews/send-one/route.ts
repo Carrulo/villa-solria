@@ -24,7 +24,7 @@ export async function POST(req: Request) {
 
   const { data: b, error } = await supabase
     .from('bookings')
-    .select('id, guest_name, guest_email, checkin_date, checkout_date, language, status, source')
+    .select('id, guest_name, guest_email, checkin_date, checkout_date, language, status, source, guide_token')
     .eq('id', body.booking_id)
     .single();
 
@@ -41,6 +41,7 @@ export async function POST(req: Request) {
     checkin_date: b.checkin_date,
     checkout_date: b.checkout_date,
     language: b.language || 'pt',
+    guide_token: b.guide_token,
   });
 
   if (sent.success) {

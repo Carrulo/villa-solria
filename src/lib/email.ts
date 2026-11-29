@@ -1011,7 +1011,36 @@ export interface ReviewEmailData {
   checkin_date: string;
   checkout_date: string;
   language?: string;
+  /** The booking's private token. With it the email links to the verified
+   *  review form on our own site (/avaliar/<token>) instead of Facebook. */
+  guide_token?: string | null;
 }
+
+// Copy for the site-review variant: the guest reviews on villasolria.com,
+// marked as a verified stay. Facebook stays as the fallback for bookings
+// without a token.
+const siteReviewStrings: Record<SupportedLocale, { ask: string; follow: string; cta: string }> = {
+  pt: {
+    ask: 'A sua opinião ajuda muitas outras famílias a encontrarem-nos. Se puder partilhar 1 minuto, ficaríamos muito gratos por uma avaliação no nosso site — aparece como estadia verificada.',
+    follow: 'Demora menos de um minuto: uma nota e, se quiser, umas palavras sobre a estadia.',
+    cta: 'Avaliar a estadia',
+  },
+  en: {
+    ask: 'Your opinion helps other families find us. If you can spare 1 minute, we would be really grateful for a review on our website — it is shown as a verified stay.',
+    follow: 'It takes less than a minute: a score and, if you like, a few words about your stay.',
+    cta: 'Review your stay',
+  },
+  es: {
+    ask: 'Su opinión ayuda a otras familias a encontrarnos. Si puede dedicarnos 1 minuto, le estaríamos muy agradecidos por una valoración en nuestra web — aparece como estancia verificada.',
+    follow: 'Lleva menos de un minuto: una nota y, si quiere, unas palabras sobre la estancia.',
+    cta: 'Valorar la estancia',
+  },
+  de: {
+    ask: 'Ihre Meinung hilft anderen Familien, uns zu finden. Wenn Sie 1 Minute Zeit haben, würden wir uns sehr über eine Bewertung auf unserer Website freuen — sie wird als verifizierter Aufenthalt angezeigt.',
+    follow: 'Es dauert weniger als eine Minute: eine Note und, wenn Sie möchten, ein paar Worte zum Aufenthalt.',
+    cta: 'Aufenthalt bewerten',
+  },
+};
 
 const reviewStrings: Record<SupportedLocale, {
   subject: string;
@@ -1256,15 +1285,27 @@ export async function sendReviewRequestEmail(
   }
 
   const fromAddress = settings['email_from_address'] || 'Villa Solria <reservas@villasolria.com>';
-  const reviewUrl = settings['review_fb_url'] || 'https://www.facebook.com/VillaSolria/reviews';
   const rawLang = (data.language ?? 'pt').toLowerCase() as SupportedLocale;
   const locale: SupportedLocale = rawLang in reviewStrings ? rawLang : 'en';
   const s = { ...reviewStrings[locale] };
 
+  // Site review when the booking has a token (same URL the admin's "copiar
+  // link" builds; French rides on the English route with ?lang=fr).
+  const token = (data.guide_token || '').trim();
+  const onSite = token.length > 0;
+  const lang = (data.language ?? 'pt').toLowerCase();
+  const reviewUrl = onSite
+    ? lang === 'fr'
+      ? `${publicBaseUrl()}/en/avaliar/${encodeURIComponent(token)}?lang=fr`
+      : `${publicBaseUrl()}/${locale}/avaliar/${encodeURIComponent(token)}`
+    : settings['review_fb_url'] || 'https://www.facebook.com/VillaSolria/reviews';
+  if (onSite) Object.assign(s, siteReviewStrings[locale]);
+
   // PT can be fully overridden from the settings table; other locales
   // fall back to the built-in copy to avoid admin mistakes in languages
-  // they may not speak.
-  if (locale === 'pt') {
+  // they may not speak. The overrides are written for the Facebook ask, so
+  // they only apply to that variant.
+  if (locale === 'pt' && !onSite) {
     if (settings['review_email_subject']) s.subject = settings['review_email_subject'];
     if (settings['review_email_thanks_first']) s.thanks_first = settings['review_email_thanks_first'];
     if (settings['review_email_ask']) s.ask = settings['review_email_ask'];
@@ -1287,7 +1328,7 @@ export async function sendReviewRequestEmail(
             <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#333;">${s.ask}</p>
             <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#555;">${s.follow}</p>
             <p style="margin:0 0 26px;text-align:center;">
-              <a href="${reviewUrl}" style="display:inline-block;padding:14px 28px;background:#1877f2;color:#ffffff;text-decoration:none;border-radius:10px;font-size:15px;font-weight:600;">${s.cta}</a>
+              <a href="${reviewUrl}" style="display:inline-block;padding:14px 28px;background:${onSite ? '#1f2937' : '#1877f2'};color:#ffffff;text-decoration:none;border-radius:10px;font-size:15px;font-weight:600;">${s.cta}</a>
             </p>
             <p style="margin:0 0 20px;padding:12px 16px;background:#fbfaf4;border-left:3px solid #d4b95b;font-size:14px;line-height:1.55;color:#555;">${s.reply_open}</p>
             <p style="margin:0 0 4px;font-size:15px;line-height:1.55;color:#333;">${s.signoff}</p>

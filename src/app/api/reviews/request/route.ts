@@ -16,6 +16,7 @@ interface BookingRow {
   language: string | null;
   status: string | null;
   source: string | null;
+  guide_token: string | null;
 }
 
 function isoDateDaysAgo(days: number): string {
@@ -55,7 +56,7 @@ export async function GET(req: Request) {
 
   const { data, error } = await supabase
     .from('bookings')
-    .select('id, guest_name, guest_email, checkin_date, checkout_date, language, status, source')
+    .select('id, guest_name, guest_email, checkin_date, checkout_date, language, status, source, guide_token')
     .eq('checkout_date', target)
     .in('source', ['website', 'manual'])
     .eq('status', 'confirmed')
@@ -79,6 +80,7 @@ export async function GET(req: Request) {
       checkin_date: b.checkin_date,
       checkout_date: b.checkout_date,
       language: b.language || 'pt',
+      guide_token: b.guide_token,
     });
     if (sent.success) {
       await supabase
