@@ -7,6 +7,7 @@ import { CheckCircle, XCircle, Filter, Plus, X as XIcon, ChevronLeft, ChevronRig
 import { COUNTRIES, countryToLanguage, countryFlag } from '@/lib/countries';
 import { adminFetch } from '@/lib/admin-fetch';
 import { GUIDE_LANGS, guideUrl, reviewUrl } from '@/lib/guide-url';
+import { buildGuideMessage } from '@/lib/guide-message';
 
 interface BlockedDateRow {
   id: string;
@@ -3382,58 +3383,14 @@ function ShareGuideModal({
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const url = guideUrl(origin, lang, data.guide_token);
 
-  const firstName = (data.guest_name || '').trim().split(/\s+/)[0] || '';
-
-  // Format check-in / check-out dates in the guest's language.
-  // "7 de maio" / "7 May" / "7 de mayo" / "7. Mai"
-  function fmtDate(iso: string, locale: string): string {
-    if (!iso) return '';
-    try {
-      return new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'long',
-      }).format(new Date(`${iso}T00:00:00`));
-    } catch {
-      return iso;
-    }
-  }
-  const inPt = fmtDate(data.checkin_date, 'pt-PT');
-  const outPt = fmtDate(data.checkout_date, 'pt-PT');
-  const inEn = fmtDate(data.checkin_date, 'en-GB');
-  const outEn = fmtDate(data.checkout_date, 'en-GB');
-  const inEs = fmtDate(data.checkin_date, 'es-ES');
-  const outEs = fmtDate(data.checkout_date, 'es-ES');
-  const inDe = fmtDate(data.checkin_date, 'de-DE');
-  const outDe = fmtDate(data.checkout_date, 'de-DE');
-  const inFr = fmtDate(data.checkin_date, 'fr-FR');
-  const outFr = fmtDate(data.checkout_date, 'fr-FR');
-
-  const doorLine = pin
-    ? {
-        pt: `\n\n🔑 Código da porta: ${pin}`,
-        en: `\n\n🔑 Door code: ${pin}`,
-        es: `\n\n🔑 Código de la puerta: ${pin}`,
-        de: `\n\n🔑 Türcode: ${pin}`,
-        fr: `\n\n🔑 Code de la porte : ${pin}`,
-      }
-    : { pt: '', en: '', es: '', de: '', fr: '' };
-
-  const messages: Record<string, string> = {
-    pt: `Olá ${firstName}! 👋\n\nBem-vindo(a) à Villa Solria 😊\n\nAqui está o seu guia com todas as informações necessárias para a sua estadia de ${inPt} até ${outPt}:\n\n${url}${doorLine.pt}\n\nO check-in está disponível a partir das 16h e o check-out deverá ser feito até às 11h.\n\nSe precisar de alguma coisa antes ou durante a estadia, basta enviar mensagem.\n\nAté já!\nBruno`,
-    en: `Hi ${firstName}! 👋\n\nWelcome to Villa Solria 😊\n\nHere is your guide with everything you need for your stay from ${inEn} to ${outEn}:\n\n${url}${doorLine.en}\n\nCheck-in is available from 4 pm and check-out should be done by 11 am.\n\nIf you need anything before or during your stay, just send me a message.\n\nSee you soon!\nBruno`,
-    es: `¡Hola ${firstName}! 👋\n\n¡Bienvenido(a) a Villa Solria! 😊\n\nAquí tiene su guía con toda la información necesaria para su estancia del ${inEs} al ${outEs}:\n\n${url}${doorLine.es}\n\nEl check-in está disponible a partir de las 16h y el check-out deberá hacerse hasta las 11h.\n\nSi necesita algo antes o durante la estancia, solo tiene que enviarme un mensaje.\n\n¡Hasta pronto!\nBruno`,
-    de: `Hallo ${firstName}! 👋\n\nWillkommen in der Villa Solria 😊\n\nHier ist Ihr Leitfaden mit allen Informationen für Ihren Aufenthalt vom ${inDe} bis zum ${outDe}:\n\n${url}${doorLine.de}\n\nDer Check-in ist ab 16:00 Uhr möglich und der Check-out sollte bis 11:00 Uhr erfolgen.\n\nWenn Sie vor oder während Ihres Aufenthalts etwas brauchen, schreiben Sie mir einfach.\n\nBis bald!\nBruno`,
-    fr: `Bonjour ${firstName} ! 👋\n\nBienvenue à la Villa Solria 😊\n\nVoici votre guide avec toutes les informations utiles pour votre séjour du ${inFr} au ${outFr} :\n\n${url}${doorLine.fr}\n\nL'arrivée est possible à partir de 16h et le départ doit se faire avant 11h.\n\nSi vous avez besoin de quoi que ce soit avant ou pendant votre séjour, envoyez-moi simplement un message.\n\nÀ très bientôt !\nBruno`,
-  };
-  const subjects: Record<string, string> = {
-    pt: 'O seu guia da Villa Solria',
-    en: 'Your Villa Solria guide',
-    es: 'Su guía de Villa Solria',
-    de: 'Ihr Villa Solria Leitfaden',
-    fr: 'Votre guide de la Villa Solria',
-  };
-  const message = messages[lang] || messages.pt;
-  const subject = subjects[lang] || subjects.pt;
+  const { message, subject } = buildGuideMessage({
+    lang,
+    url,
+    guestName: data.guest_name,
+    checkin: data.checkin_date,
+    checkout: data.checkout_date,
+    doorCode: pin,
+  });
 
   const phoneClean = (data.guest_phone || '').replace(/[^0-9]/g, '');
   // Use api.whatsapp.com/send (WhatsApp's official deeplink endpoint)

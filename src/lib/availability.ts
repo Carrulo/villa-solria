@@ -167,3 +167,27 @@ export async function listOccupiedRanges(
   }
   return ranges;
 }
+
+/**
+ * Nights the host closed by hand (`blocked_dates.source = 'manual'`, e.g.
+ * from the voice assistant's `bloquear_datas`), merged into ranges. The
+ * channel feeds (/api/ical/villa-solria.ics and /api/ical/export) export
+ * them next to the bookings, so a block closes Booking/Airbnb/VRBO too —
+ * a block that only closed the site would sell the nights elsewhere.
+ */
+export async function manualBlockRanges(supabase: Supabase): Promise<Array<{ from: string; to: string }>> {
+  const { data } = await supabase
+    .from('blocked_dates')
+    .select('date')
+    .eq('source', 'manual')
+    .order('date')
+    .limit(2000);
+  const ranges: Array<{ from: string; to: string }> = [];
+  for (const r of data || []) {
+    const d = r.date as string;
+    const last = ranges[ranges.length - 1];
+    if (last && last.to === d) last.to = addDays(d, 1);
+    else ranges.push({ from: d, to: addDays(d, 1) });
+  }
+  return ranges;
+}
