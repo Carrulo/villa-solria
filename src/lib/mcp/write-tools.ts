@@ -18,6 +18,9 @@ import { createManualBooking } from '@/lib/manual-booking';
 import { priceStay } from '@/lib/pricing';
 import { sendTelegramNotification } from '@/lib/telegram';
 import { MAX_GUESTS } from '@/lib/villa-rooms';
+import { buildGuideMessage } from '@/lib/guide-message';
+import { guideUrl } from '@/lib/guide-url';
+import { displayGuestName } from '@/lib/cleaning-message';
 import { addDays, isIsoDate, normalisePhone, spokenDate } from '@/lib/mcp/villa-tools';
 
 const CONFIRM_TTL = 10 * 60;
@@ -25,6 +28,32 @@ const CONFIRM_TTL = 10 * 60;
 /** Who may receive a WhatsApp from the assistant without having written first. */
 const WA_REPLY_WINDOW_DAYS = 7;
 const WA_DAILY_LIMIT = 20;
+/** A guest whose stay starts within this many days may be written to first. */
+const GUEST_WINDOW_DAYS = 60;
+
+/** Current or upcoming (≤ GUEST_WINDOW_DAYS) confirmed stay with this phone. */
+async function guestWithStay(supabase: SupabaseClient, phone: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const { data } = await supabase
+    .from('bookings')
+    .select('guest_name, guest_phone, checkin_date, checkout_date')
+    .eq('status', 'confirmed')
+    .gte('checkout_date', today)
+    .lte('checkin_date', addDays(today, GUEST_WINDOW_DAYS))
+    .not('guest_phone', 'is', null);
+  return (data || []).find((b) => normalisePhone(b.guest_phone || '') === phone) || null;
+}
+
+/** Messages the assistant sent today, across both sending tools. */
+async function sentToday(supabase: SupabaseClient): Promise<number> {
+  const today = new Date().toISOString().slice(0, 10);
+  const { count } = await supabase
+    .from('mcp_oauth_used')
+    .select('jti', { count: 'exact', head: true })
+    .or('jti.like.confirm-whatsapp_enviar:%,jti.like.confirm-enviar_guia:%')
+    .gte('used_at', `${today}T00:00:00Z`);
+  return count ?? 0;
+}
 
 function argsHash(tool: string, args: Record<string, unknown>): string {
   const clean = Object.fromEntries(
@@ -142,6 +171,12 @@ async function resolveRecipient(supabase: SupabaseClient, contacto: string): Pro
     if (wrote && wrote[0]) {
       allowedBecause = `escreveu à Villa ${spokenDate(wrote[0].sent_at.slice(0, 10), false)}`;
       if (label === contacto && wrote[0].push_name) label = wrote[0].push_name;
+    } else {
+      const guest = await guestWithStay(supabase, phone);
+      if (guest) {
+        allowedBecause = `é hóspede, ${spokenDate(guest.checkin_date, false)} a ${spokenDate(guest.checkout_date, false)}`;
+        if (label === contacto) label = guest.guest_name;
+      }
     }
   }
   return { phone, label, allowedBecause };
@@ -158,16 +193,10 @@ export async function toolWhatsappEnviar(
   const r = await resolveRecipient(supabase, args.contacto || '');
   if (typeof r === 'string') return r;
   if (!r.allowedBecause) {
-    return `Não envio para ${r.label} (+${r.phone}): não escreveu ao WhatsApp da Villa nos últimos ${WA_REPLY_WINDOW_DAYS} dias. Mandar mensagens a quem não iniciou conversa aumenta o risco de o WhatsApp bloquear o número da Villa (a ligação é não oficial). Pede ao hóspede que escreva primeiro para o 965 671 411, ou envia tu do teu telemóvel.`;
+    return `Não envio para ${r.label} (+${r.phone}): não escreveu ao WhatsApp da Villa nos últimos ${WA_REPLY_WINDOW_DAYS} dias nem é hóspede com estadia nos próximos ${GUEST_WINDOW_DAYS} dias. Mandar mensagens a quem não iniciou conversa aumenta o risco de o WhatsApp bloquear o número da Villa (a ligação é não oficial). Pede ao hóspede que escreva primeiro para o 965 671 411, ou envia tu do teu telemóvel.`;
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const { count } = await supabase
-    .from('mcp_oauth_used')
-    .select('jti', { count: 'exact', head: true })
-    .like('jti', 'confirm-whatsapp_enviar:%')
-    .gte('used_at', `${today}T00:00:00Z`);
-  if ((count ?? 0) >= WA_DAILY_LIMIT) {
+  if ((await sentToday(supabase)) >= WA_DAILY_LIMIT) {
     return `Já enviei ${WA_DAILY_LIMIT} mensagens hoje pelo assistente; é o limite diário, para proteger o número da Villa.`;
   }
 
@@ -329,4 +358,188 @@ export async function toolDesbloquearDatas(
   if (error) return `Não consegui desbloquear: ${error.message}`;
   await audit(`Desbloqueou ${n} noites entre ${args.inicio} e ${args.fim}`);
   return `Feito: ${n} noites reabertas no site; nas plataformas na próxima leitura do calendário.`;
+}
+
+// ---------------------------------------------------------------------------
+// definir_codigo_porta / enviar_guia — the guest's guide, by voice.
+// Same text as the admin's "Partilhar guia" (src/lib/guide-message.ts).
+
+const SITE = 'https://villasolria.com';
+
+interface BookingRow {
+  id: string;
+  reference: string | null;
+  guest_name: string;
+  guest_phone: string | null;
+  checkin_date: string;
+  checkout_date: string;
+  num_guests: number | null;
+  language: string | null;
+  guide_token: string | null;
+  door_code: string | null;
+}
+
+interface FeedStay {
+  external_source: string;
+  external_ref: string;
+  checkin_date: string;
+  checkout: string;
+  name: string | null;
+  guests: number | null;
+}
+
+/** The booking row for "the Erzsébet stay", or the feed-only stay if there is no row yet. */
+async function findStay(
+  supabase: SupabaseClient,
+  reserva: string,
+  entrada?: string
+): Promise<{ booking: BookingRow } | { feed: FeedStay } | string> {
+  const today = new Date().toISOString().slice(0, 10);
+  const q = reserva.trim();
+  const needle = q.replace(/[%_,()]/g, '');
+  let query = supabase
+    .from('bookings')
+    .select('id, reference, guest_name, guest_phone, checkin_date, checkout_date, num_guests, language, guide_token, door_code')
+    .eq('status', 'confirmed')
+    .gte('checkout_date', today)
+    .order('checkin_date');
+  // One house: an arrival date names the stay on its own.
+  if (entrada) query = query.eq('checkin_date', entrada);
+  else if (/^VS-/i.test(q)) query = query.eq('reference', q.toUpperCase());
+  else if (needle.length >= 2) query = query.ilike('guest_name', `%${needle}%`);
+  else return 'Diz-me o nome do hóspede ou a data de entrada.';
+  const { data } = await query.limit(5);
+  if (data && data.length === 1) return { booking: data[0] as BookingRow };
+  if (data && data.length > 1) {
+    return `Há ${data.length} reservas para "${q}": ${data.map((b) => `${b.guest_name} a ${spokenDate(b.checkin_date, false)}`).join(', ')}. Diz-me a data de entrada.`;
+  }
+
+  // No booking row: a channel stay that only exists in the iCal feed.
+  let tq = supabase
+    .from('cleaning_tasks')
+    .select('external_source, external_ref, checkin_date, stay_checkout_date, cleaning_date, guest_name, num_guests')
+    .is('booking_id', null)
+    .not('external_ref', 'is', null)
+    .gte('cleaning_date', today)
+    .order('checkin_date');
+  tq = entrada ? tq.eq('checkin_date', entrada) : tq.ilike('guest_name', `%${needle}%`);
+  if (!entrada && /^VS-/i.test(q)) return `Não encontrei a reserva ${q}.`;
+  const { data: tasks } = await tq.limit(5);
+  if (!tasks || tasks.length === 0) {
+    return `Não encontrei nenhuma estadia futura de "${q}"${entrada ? ` a entrar a ${spokenDate(entrada)}` : ''}. Se for uma reserva do Booking sem nome, diz-me a data de entrada.`;
+  }
+  if (tasks.length > 1) return `Há várias estadias possíveis; diz-me a data de entrada.`;
+  const t = tasks[0];
+  let name = displayGuestName(t.guest_name);
+  if (!name) {
+    const { data: e } = await supabase
+      .from('channel_reservations')
+      .select('guest_name')
+      .eq('checkin', t.checkin_date)
+      .eq('status', 'confirmed')
+      .limit(1);
+    name = displayGuestName(e?.[0]?.guest_name);
+  }
+  return {
+    feed: {
+      external_source: t.external_source,
+      external_ref: t.external_ref,
+      checkin_date: t.checkin_date,
+      checkout: t.stay_checkout_date || t.cleaning_date,
+      name,
+      guests: t.num_guests,
+    },
+  };
+}
+
+export async function toolDefinirCodigoPorta(
+  supabase: SupabaseClient,
+  args: { reserva?: string; codigo: string; entrada?: string; nome?: string; confirmacao?: string }
+): Promise<string> {
+  const codigo = (args.codigo || '').trim();
+  if (!/^[0-9A-Za-z#*]{3,12}$/.test(codigo)) return 'O código tem de ter entre 3 e 12 dígitos ou letras.';
+  if (args.entrada && !isIsoDate(args.entrada)) return 'Data de entrada inválida (AAAA-MM-DD).';
+  const found = await findStay(supabase, args.reserva || '', args.entrada);
+  if (typeof found === 'string') return found;
+
+  const canonical = { reserva: (args.reserva || '').trim(), codigo, entrada: args.entrada, nome: args.nome?.trim() };
+  if ('booking' in found) {
+    const b = found.booking;
+    if (!args.confirmacao) {
+      return `Vou pôr o código da porta ${codigo.split('').join(' ')} na reserva de ${b.guest_name}, ${spokenDate(b.checkin_date)} a ${spokenDate(b.checkout_date)}${b.door_code ? ` (substitui o ${b.door_code})` : ''}. O guia passa a mostrá-lo.${ASK(confirmationFor('definir_codigo_porta', canonical))}`;
+    }
+    const bad = await checkConfirmation(supabase, 'definir_codigo_porta', canonical, args.confirmacao);
+    if (bad) return bad;
+    const { error } = await supabase.from('bookings').update({ door_code: codigo }).eq('id', b.id);
+    if (error) return `Não consegui gravar: ${error.message}`;
+    await audit(`Código da porta definido para ${b.guest_name} (${b.checkin_date})`);
+    return `Feito: código gravado na reserva de ${b.guest_name}. Queres que envie o guia por WhatsApp?`;
+  }
+
+  // Channel stay with no booking row: create it, the way the admin's
+  // "Reserva importada do calendário" does (createManualBooking + link).
+  const f = found.feed;
+  const name = canonical.nome || f.name;
+  if (!name) {
+    return `A estadia de ${spokenDate(f.checkin_date)} a ${spokenDate(f.checkout)} vem do calendário sem nome. Diz-me o nome do hóspede (parâmetro nome).`;
+  }
+  if (!args.confirmacao) {
+    return `Essa estadia (${name}, ${spokenDate(f.checkin_date)} a ${spokenDate(f.checkout)}, ${f.external_source.replace('_ical', '')}) ainda não tem ficha. Vou criá-la, como no admin em "Reserva importada do calendário", com o código da porta ${codigo.split('').join(' ')} e o link do guia. Preço fica a zero (é a plataforma que cobra).${ASK(confirmationFor('definir_codigo_porta', canonical))}`;
+  }
+  const bad = await checkConfirmation(supabase, 'definir_codigo_porta', canonical, args.confirmacao);
+  if (bad) return bad;
+  const result = await createManualBooking(supabase, {
+    guest_name: name,
+    checkin_date: f.checkin_date,
+    checkout_date: f.checkout,
+    num_guests: f.guests || 1,
+    total_price: 0,
+    door_code: codigo,
+    link_external: { external_source: f.external_source, external_ref: f.external_ref },
+    notes: 'Ficha criada pelo assistente de voz',
+  });
+  if (result.status !== 200) return `Não consegui criar a ficha: ${String(result.body.error || result.status)}`;
+  await audit(`Ficha ${String(result.body.reference)} criada para ${name} (${f.checkin_date}) com código da porta`);
+  return `Feito: ficha ${String(result.body.reference)} criada para ${name} com o código. Não tenho o telefone dele; para enviar o guia diz-me o número.`;
+}
+
+export async function toolEnviarGuia(
+  supabase: SupabaseClient,
+  args: { reserva?: string; entrada?: string; telefone?: string; confirmacao?: string }
+): Promise<string> {
+  if (args.entrada && !isIsoDate(args.entrada)) return 'Data de entrada inválida (AAAA-MM-DD).';
+  const found = await findStay(supabase, args.reserva || '', args.entrada);
+  if (typeof found === 'string') return found;
+  if (!('booking' in found)) {
+    return 'Essa estadia ainda não tem ficha. Define primeiro o código da porta (definir_codigo_porta), que cria a ficha e o link do guia.';
+  }
+  const b = found.booking;
+  if (!b.guide_token) return `A reserva de ${b.guest_name} não tem link de guia. Abre-a no admin.`;
+  const phone = normalisePhone(args.telefone || b.guest_phone || '');
+  if (phone.length < 8) return `Não tenho o telefone de ${b.guest_name}. Diz-me o número.`;
+  if ((await sentToday(supabase)) >= WA_DAILY_LIMIT) {
+    return `Já enviei ${WA_DAILY_LIMIT} mensagens hoje pelo assistente; é o limite diário, para proteger o número da Villa.`;
+  }
+
+  const lang = ['pt', 'en', 'es', 'de', 'fr'].includes(b.language || '') ? (b.language as string) : 'pt';
+  const { message } = buildGuideMessage({
+    lang,
+    url: guideUrl(SITE, lang, b.guide_token),
+    guestName: b.guest_name,
+    checkin: b.checkin_date,
+    checkout: b.checkout_date,
+    doorCode: b.door_code,
+  });
+  const canonical = { reserva: (args.reserva || '').trim(), entrada: args.entrada, telefone: phone };
+  if (!args.confirmacao) {
+    return `Vou enviar do WhatsApp da Villa para ${b.guest_name} (+${phone}), em ${lang}, a mensagem do guia${b.door_code ? ` com o código da porta ${b.door_code.split('').join(' ')}` : ' SEM código da porta (o guia diz que é comunicado depois)'}:\n«${message}»${ASK(confirmationFor('enviar_guia', canonical))}`;
+  }
+  const bad = await checkConfirmation(supabase, 'enviar_guia', canonical, args.confirmacao);
+  if (bad) return bad;
+
+  const { error } = await supabase.from('whatsapp_outbox').insert({ to_phone: phone, body: message });
+  if (error) return `Não consegui pôr a mensagem na fila: ${error.message}`;
+  if (!b.guest_phone && args.telefone) await supabase.from('bookings').update({ guest_phone: `+${phone}` }).eq('id', b.id);
+  await audit(`Enviou o guia a ${b.guest_name} (+${phone})${b.door_code ? ' com código da porta' : ''}`);
+  return `Feito: o guia para ${b.guest_name} foi para a fila e sai do WhatsApp da Villa nos próximos segundos.`;
 }

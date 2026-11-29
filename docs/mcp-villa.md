@@ -79,7 +79,9 @@ Recusas: texto ou datas diferentes, código expirado ou repetido. Cada escrita c
 
 | Ferramenta | O que faz | Limites |
 |---|---|---|
-| `whatsapp_enviar` | Insere em `whatsapp_outbox`; o Mac mini envia do 965 671 411 | Só para o Bruno (`notify_owner_whatsapp`), a empregada (`cleaner_phone`) ou quem **escreveu à Villa nos últimos 7 dias**. Máximo 20 por dia. Protege o número contra bloqueio, porque o Baileys não é oficial |
+| `whatsapp_enviar` | Insere em `whatsapp_outbox`; o Mac mini envia do 965 671 411 | Só para o Bruno (`notify_owner_whatsapp`), a empregada (`cleaner_phone`), quem **escreveu à Villa nos últimos 7 dias**, ou um **hóspede com reserva confirmada a começar nos próximos 60 dias** (o telefone da ficha). Máximo 20 por dia, somando os guias. Protege o número contra bloqueio, porque o Baileys não é oficial |
+| `definir_codigo_porta` | Grava `bookings.door_code`. Se a estadia só existir no iCal, cria a ficha como o admin faz em "Reserva importada do calendário" (`createManualBooking` + `link_external`, preço 0) | Identifica a estadia por nome, referência ou só pela data de entrada |
+| `enviar_guia` | A mensagem do "Partilhar guia" do admin (`src/lib/guide-message.ts`, partilhada), na língua da ficha, com o link e o código → `whatsapp_outbox` | Telefone da ficha ou dado na hora (fica gravado). Conta para o limite diário |
 | `criar_reserva` | `createManualBooking()` (`src/lib/manual-booking.ts`, a mesma da rota do admin): reserva `manual` confirmada e paga, limpeza de saída, guia, email ao hóspede se houver email | Recusa datas ocupadas. Estadias das plataformas sem ficha convertem-se no admin |
 | `bloquear_datas` | Linhas `blocked_dates` com `source='manual'` | Só noites livres, no máximo 120 |
 | `desbloquear_datas` | Apaga só `source='manual'` | Não mexe em reservas nem nos feeds das plataformas |
@@ -92,3 +94,10 @@ Testado a 29 Nov contra produção:
 - Envio ao Bruno → `sent`.
 - Resumo de reserva (Yaroslav, 1 Jan-26 Mar, 5 040 €) e conflito com Celia recusado.
 - Bloqueio de 10 a 12 Nov 2027 → apareceu no feed → desbloqueado.
+
+## Tickets da Villa (migração 037, 29 Nov)
+
+- A tabela `villa_tickets` guarda problemas, melhorias e upgrades da casa, do site ou da operação. Tem prioridade, estado (`aberto`, `em_curso`, `feito`, `descartado`) e origem (`voz`, `admin`, `claude`), e as notas vão sendo acrescentadas com data.
+- Página **/admin/tickets**: chega-se pelo menu Operações → Tickets e usa a API `/api/tickets` com `requireAdmin`.
+- Ferramentas de voz: `ticket_criar` (sem confirmação), `tickets_listar` e `ticket_actualizar`. A lógica está em `src/lib/tickets.ts`.
+- **Desenvolvimento**: uma sessão do Claude Code lê os tickets abertos (`select * from villa_tickets where status in ('aberto','em_curso')`), trata-os e marca-os como `feito` com uma nota. Não há nada automático.

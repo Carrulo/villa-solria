@@ -23,6 +23,7 @@ import {
   Compass,
   BarChart3,
   FileText,
+  ClipboardList,
 } from 'lucide-react';
 import NotificationBell from '@/components/admin/NotificationBell';
 import '../globals.css';
@@ -41,6 +42,7 @@ const navGroups: { label: string | null; items: { href: string; label: string; i
       { href: '/admin/invoices', label: 'Faturas', icon: FileText },
       { href: '/admin/pre-arrivals', label: 'Pre-arrival (guia)', icon: CalendarDays },
       { href: '/admin/review-requests', label: 'Pedidos de review', icon: Mail },
+      { href: '/admin/tickets', label: 'Tickets', icon: ClipboardList },
     ],
   },
   {
