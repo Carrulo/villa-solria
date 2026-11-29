@@ -24,11 +24,11 @@ Moradia T3 em duplex, com jardim e deck virados para a Ria Formosa, em Cabanas d
 - Rés-do-chão: sala com sofá e TV, kitchenette equipada (forno, micro-ondas, air fryer, máquina de café, máquina de lavar loiça), zona de refeições, quarto com 2 camas individuais e casa de banho com duche.
 - 1.º andar: quarto principal com cama queen (160 cm), berço e varanda com vista para a Ria; quarto de casal (140 cm) e segunda casa de banho.
 - Ar condicionado nos três quartos e na sala. Wi-Fi, roupa de cama e toalhas incluídas.
-- Deck com mesa para 6, espreguiçadeiras e churrasco; chuveiro exterior.
+- Deck com mesa para 6, espreguiçadeiras e churrasco.
 
 **À volta**
-- Barco para a praia da Ilha de Cabanas: 3 minutos pela Ria; o cais fica a 5 min a pé.
-- Restaurantes e minimercado no centro de Cabanas, a 10 min a pé. Tavira a 6 km.
+- Praia da Ilha de Cabanas: o cais fica a 10 min a pé e o barco só atravessa a Ria (poucos minutos).
+- Restaurantes e minimercado em Cabanas, junto ao cais. Tavira a 6 km.
 - Estacionamento gratuito na rua.
 
 **Bom saber**
@@ -54,11 +54,11 @@ A two-storey, 3-bedroom townhouse with a garden and deck facing the Ria Formosa 
 - Ground floor: living room with sofa and TV, equipped kitchenette (oven, microwave, air fryer, coffee machine, dishwasher), dining area, twin bedroom and shower room.
 - First floor: master bedroom with queen bed (160 cm), cot and balcony overlooking the Ria; double bedroom (140 cm) and a second shower room.
 - Air conditioning in all three bedrooms and the living room. Wi-Fi, bed linen and towels included.
-- Deck with table for 6, sun loungers and barbecue; outdoor shower.
+- Deck with table for 6, sun loungers and barbecue.
 
 **Around**
-- Boat to Cabanas Island beach: 3 minutes across the Ria; the pier is a 5-minute walk.
-- Restaurants and shops in Cabanas centre, 10 minutes on foot. Tavira 6 km.
+- Cabanas Island beach: the pier is a 10-minute walk and the boat just crosses the Ria (a few minutes).
+- Restaurants and shops in Cabanas, by the pier. Tavira 6 km.
 - Free street parking.
 
 **Good to know**
@@ -100,7 +100,17 @@ Mesmo texto do Airbnb. O Booking traduz automaticamente para as outras línguas.
 
 ---
 
-### Por confirmar contigo antes de publicar
+### Confirmado pelo Bruno (29 Nov): máquina de loiça sim · churrasco sim · **chuveiro exterior não** · cais a 10 min a pé, barco só atravessa a Ria
+
+### (antes)
 1. Há **máquina de lavar loiça**? Aparece nas fotos da cozinha, mas confirma.
 2. **Chuveiro exterior** e **churrasco**: o anúncio do Airbnb diz que existem. Confirma.
 3. **Barco 3 min / cais 5 min a pé / centro 10 min**: tirei do site e do anúncio actual. Está certo?
+
+---
+
+## Publicado a 29 Nov
+- **Airbnb**: título (PT, PT-PT, EN) · Descrição (≤500, 3 línguas) · A sua propriedade · Acesso dos hóspedes · Outras informações (jardim não vedado, cães, piscina >14, câmara, silêncio) · comodidade **Chuveiro exterior removida** · ar condicionado "central" → **"Sistema Split sem tubos"**. "Preferências de comunicação" ficou como estava (fala no "Refúgio do Bruno", nome antigo).
+- **VRBO**: título + descrição EN. ⚠️ As traduções manuais do VRBO (DE, ES, FR, IT, NL, DA, FI, NO, SV, JA) continuam com o texto antigo; a regra da casa com a câmara cobre todas as línguas.
+- **Booking**: a descrição principal é gerada pelo Booking e não se pode personalizar (só pedidos de correção de gralhas). Texto novo posto no **perfil de anfitrião** ("welcome message", EN). "A zona" e "Sobre o anfitrião" ficaram como estavam.
+- **Legendas das fotos**: ainda por pôr.
