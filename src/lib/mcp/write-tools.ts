@@ -109,6 +109,8 @@ interface Recipient {
   label: string;
   /** Why this number may be written to. Null = not allowed. */
   allowedBecause: string | null;
+  /** Guests get a copy of what was sent on Bruno's WhatsApp. */
+  kind: 'owner' | 'cleaner' | 'guest';
 }
 
 async function resolveRecipient(supabase: SupabaseClient, contacto: string): Promise<Recipient | string> {
@@ -179,7 +181,8 @@ async function resolveRecipient(supabase: SupabaseClient, contacto: string): Pro
       }
     }
   }
-  return { phone, label, allowedBecause };
+  const kind = phone === owner ? 'owner' : phone === cleaner ? 'cleaner' : 'guest';
+  return { phone, label, allowedBecause, kind };
 }
 
 export async function toolWhatsappEnviar(
@@ -207,10 +210,16 @@ export async function toolWhatsappEnviar(
   const bad = await checkConfirmation(supabase, 'whatsapp_enviar', canonical, args.confirmacao);
   if (bad) return bad;
 
-  const { error } = await supabase.from('whatsapp_outbox').insert({ to_phone: r.phone, body: texto });
+  // Guests (not Bruno, not the cleaner): a copy goes to Bruno's own
+  // WhatsApp once the Mac mini has sent it — or a "reenvia do teu" if it
+  // could not (trigger in migration 038).
+  const isGuest = r.kind === 'guest';
+  const { error } = await supabase
+    .from('whatsapp_outbox')
+    .insert({ to_phone: r.phone, body: texto, copy_owner_label: isGuest ? r.label : null });
   if (error) return `Não consegui pôr a mensagem na fila: ${error.message}`;
   await audit(`Enviou WhatsApp a ${r.label} (+${r.phone}):\n${texto}`);
-  return `Feito: a mensagem para ${r.label} foi para a fila e sai do WhatsApp da Villa nos próximos segundos.`;
+  return `Feito: a mensagem para ${r.label} foi para a fila e sai do WhatsApp da Villa nos próximos segundos.${isGuest ? ' Recebes uma cópia no teu WhatsApp quando sair (ou um aviso se falhar).' : ''}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -537,9 +546,12 @@ export async function toolEnviarGuia(
   const bad = await checkConfirmation(supabase, 'enviar_guia', canonical, args.confirmacao);
   if (bad) return bad;
 
-  const { error } = await supabase.from('whatsapp_outbox').insert({ to_phone: phone, body: message });
+  // Copy to Bruno's WhatsApp once sent, or a "reenvia do teu" (migration 038).
+  const { error } = await supabase
+    .from('whatsapp_outbox')
+    .insert({ to_phone: phone, body: message, copy_owner_label: b.guest_name });
   if (error) return `Não consegui pôr a mensagem na fila: ${error.message}`;
   if (!b.guest_phone && args.telefone) await supabase.from('bookings').update({ guest_phone: `+${phone}` }).eq('id', b.id);
   await audit(`Enviou o guia a ${b.guest_name} (+${phone})${b.door_code ? ' com código da porta' : ''}`);
-  return `Feito: o guia para ${b.guest_name} foi para a fila e sai do WhatsApp da Villa nos próximos segundos.`;
+  return `Feito: o guia para ${b.guest_name} foi para a fila e sai do WhatsApp da Villa nos próximos segundos. Recebes uma cópia no teu WhatsApp quando sair (ou um aviso se falhar).`;
 }

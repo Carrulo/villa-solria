@@ -86,6 +86,12 @@ Recusas: texto ou datas diferentes, código expirado ou repetido. Cada escrita c
 | `bloquear_datas` | Linhas `blocked_dates` com `source='manual'` | Só noites livres, no máximo 120 |
 | `desbloquear_datas` | Apaga só `source='manual'` | Não mexe em reservas nem nos feeds das plataformas |
 
+**Cópia para o WhatsApp do Bruno** (migração 038, pedido de 29 Nov: "se der erro eu mando do meu também"): as mensagens a hóspedes (`whatsapp_enviar` para quem não é o Bruno nem a empregada, e `enviar_guia`) entram na fila com `copy_owner_label`. Um trigger em `whatsapp_outbox` reage quando o Mac mini muda o estado:
+- `sent` → manda para `settings.notify_owner_whatsapp` "📤 Enviado a <nome> (+n):" com o texto exacto;
+- `failed` (5 tentativas, ou expirou ao fim de 12 h) → "❌ Não foi possível enviar a <nome> (+n) — reenvia do teu:" com o texto, para copiar.
+
+Vai sempre pelo WhatsApp e nunca pelo Telegram. ⚠️ Testar só dentro de `begin … rollback`: uma linha `pending` na fila sai do Mac mini em ~10 s. A 29 Nov, um teste fora de transacção enviou "Hi test" a um número inventado.
+
 **Bloqueios chegam às plataformas**: desde a fase 2, `/api/ical/villa-solria.ics` e `/api/ical/export` exportam também os bloqueios manuais (`manualBlockRanges()` em `availability.ts`, `UID:manual-<data>`). Antes só exportavam `bookings`, por isso um bloqueio fechava só o site. O sync do iCal só apaga linhas da fonte de cada canal, e os bloqueios manuais ficam.
 
 Testado a 29 Nov contra produção:
