@@ -37,7 +37,9 @@ export async function GET() {
     const { data, error } = await supabase
       .from('bookings')
       .select('id, checkin_date, checkout_date, guest_name')
-      .eq('status', 'confirmed');
+      .eq('status', 'confirmed')
+      // Test bookings never close dates on the channels (migration 039).
+      .eq('is_test', false);
 
     if (error) {
       return NextResponse.json({ error: 'Failed to load bookings', details: error.message }, { status: 500 });

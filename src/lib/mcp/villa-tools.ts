@@ -78,6 +78,7 @@ export interface Stay {
   /** Where the line came from, for the host: a booking row, the feed only, or an email only. */
   origin: 'reserva' | 'calendario' | 'email';
   pending?: boolean;
+  test?: boolean;
 }
 
 /**
@@ -94,7 +95,7 @@ export async function loadStays(supabase: SupabaseClient, from: string, to: stri
   const [bookingsRes, tasksRes, emailsRes] = await Promise.all([
     supabase
       .from('bookings')
-      .select('guest_name, checkin_date, checkout_date, num_guests, source, reference, channel_ref, status')
+      .select('guest_name, checkin_date, checkout_date, num_guests, source, reference, channel_ref, status, is_test')
       .in('status', ['confirmed', 'pending_payment'])
       .lt('checkin_date', to)
       .gt('checkout_date', from),
@@ -140,6 +141,7 @@ export async function loadStays(supabase: SupabaseClient, from: string, to: stri
       reference: b.reference || null,
       origin: 'reserva',
       pending: b.status === 'pending_payment',
+      test: !!b.is_test,
     });
   }
 
@@ -188,6 +190,7 @@ function describeStay(s: Stay): string {
   const bits = [`${who}, ${dates}, ${s.channel}`];
   if (s.guests) bits.push(`${s.guests} ${s.guests === 1 ? 'pessoa' : 'pessoas'}`);
   if (s.pending) bits.push('pagamento a decorrer');
+  if (s.test) bits.push('RESERVA DE TESTE');
   if (s.origin === 'calendario') bits.push('só no calendário do canal, sem ficha de reserva');
   if (s.origin === 'email') bits.push('só pelo email do canal');
   return bits.join(', ') + '.';

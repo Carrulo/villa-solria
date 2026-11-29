@@ -15,6 +15,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { sign, spend, verify } from '@/lib/mcp/oauth';
 import { findAvailabilityConflict } from '@/lib/availability';
 import { createManualBooking } from '@/lib/manual-booking';
+import { deleteBookingCascade } from '@/lib/delete-booking';
+import { sendVillaEmail, villaEmailSettings } from '@/lib/villa-email';
 import { priceStay } from '@/lib/pricing';
 import { sendTelegramNotification } from '@/lib/telegram';
 import { MAX_GUESTS } from '@/lib/villa-rooms';
@@ -237,6 +239,8 @@ export interface CriarReservaArgs {
   pais?: string;
   sinal?: number;
   notas?: string;
+  /** Test booking (migration 039): site only, no cleaning, no notifications, not counted. */
+  teste?: boolean;
   confirmacao?: string;
 }
 
@@ -266,12 +270,16 @@ export async function toolCriarReserva(supabase: SupabaseClient, args: CriarRese
   if (!args.confirmacao) {
     const site = await priceStay(supabase, args.entrada, args.saida);
     const lines = [
-      `Vou criar uma reserva directa: ${nome}, ${args.pessoas} ${args.pessoas === 1 ? 'pessoa' : 'pessoas'}, de ${spokenDate(args.entrada)} a ${spokenDate(args.saida)} (${nights} noites), total combinado ${Math.round(args.total)} €${args.sinal ? `, sinal já pago ${Math.round(args.sinal)} €` : ''}.`,
+      `Vou criar uma reserva ${args.teste ? 'de TESTE' : 'directa'}: ${nome}, ${args.pessoas} ${args.pessoas === 1 ? 'pessoa' : 'pessoas'}, de ${spokenDate(args.entrada)} a ${spokenDate(args.saida)} (${nights} noites), total combinado ${Math.round(args.total)} €${args.sinal ? `, sinal já pago ${Math.round(args.sinal)} €` : ''}.`,
     ];
     if (site.ok) lines.push(`Para comparar: ao preço do site seria ${Math.round(site.quote.totalPrice)} €.`);
     if (args.pessoas > MAX_GUESTS) lines.push(`Atenção: são mais de ${MAX_GUESTS} pessoas, a lotação da casa.`);
-    lines.push('Fica confirmada e paga no admin; as datas fecham no site já e no Booking, Airbnb e VRBO na próxima leitura do nosso calendário (até cerca de meia hora).');
-    lines.push('Cria a limpeza de saída e o link do guia, com o código da porta actual.');
+    if (args.teste) {
+      lines.push('Por ser de teste: fecha as datas só no site (não vai para o Booking, Airbnb nem VRBO), não cria limpeza nem avisa a Leonor, não aparece como reserva nova nem nas contas. Cria o link do guia. Apaga-se depois com apagar_reserva.');
+    } else {
+      lines.push('Fica confirmada e paga no admin; as datas fecham no site já e no Booking, Airbnb e VRBO na próxima leitura do nosso calendário (até cerca de meia hora).');
+      lines.push('Cria a limpeza de saída e o link do guia, com o código da porta actual.');
+    }
     if (args.email) lines.push(`Envia email de confirmação ao hóspede para ${args.email}.`);
     if (args.telefone) lines.push(`Telefone ${args.telefone}.`);
     return lines.join('\n') + ASK(confirmationFor('criar_reserva', canonical));
@@ -290,13 +298,16 @@ export async function toolCriarReserva(supabase: SupabaseClient, args: CriarRese
     deposit_paid: args.sinal,
     language: lingua,
     country: args.pais || null,
-    notes: [args.notas, 'Criada pelo assistente de voz'].filter(Boolean).join('\n'),
+    notes: [args.notas, args.teste ? 'TESTE — criada pelo assistente de voz' : 'Criada pelo assistente de voz'].filter(Boolean).join('\n'),
+    is_test: args.teste === true,
   });
   if (result.status !== 200) return `Não consegui criar a reserva: ${String(result.body.error || result.status)}`;
 
   const ref = String(result.body.reference);
-  await audit(`Criou reserva ${ref}: ${nome}, ${args.entrada} → ${args.saida}, ${args.pessoas}p, ${Math.round(args.total)} €`);
-  return `Feito: reserva ${ref} criada para ${nome}, de ${spokenDate(args.entrada)} a ${spokenDate(args.saida)}. As plataformas fecham as datas na próxima sincronização.`;
+  await audit(`Criou reserva ${args.teste ? 'de TESTE ' : ''}${ref}: ${nome}, ${args.entrada} → ${args.saida}, ${args.pessoas}p, ${Math.round(args.total)} €`);
+  return args.teste
+    ? `Feito: reserva de teste ${ref} criada para ${nome}. Só fecha o site; quando acabares o teste, pede para a apagar.`
+    : `Feito: reserva ${ref} criada para ${nome}, de ${spokenDate(args.entrada)} a ${spokenDate(args.saida)}. As plataformas fecham as datas na próxima sincronização.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -554,4 +565,93 @@ export async function toolEnviarGuia(
   if (!b.guest_phone && args.telefone) await supabase.from('bookings').update({ guest_phone: `+${phone}` }).eq('id', b.id);
   await audit(`Enviou o guia a ${b.guest_name} (+${phone})${b.door_code ? ' com código da porta' : ''}`);
   return `Feito: o guia para ${b.guest_name} foi para a fila e sai do WhatsApp da Villa nos próximos segundos. Recebes uma cópia no teu WhatsApp quando sair (ou um aviso se falhar).`;
+}
+
+// ---------------------------------------------------------------------------
+// apagar_reserva (ticket #1). Bruno's rule: only with his express yes, in
+// two steps, never automatic — and only bookings the Villa made itself.
+// Channel bookings are cancelled on the channel; site bookings were paid
+// by card and need the refund flow in the admin.
+
+export async function toolApagarReserva(
+  supabase: SupabaseClient,
+  args: { reserva?: string; entrada?: string; confirmacao?: string }
+): Promise<string> {
+  if (args.entrada && !isIsoDate(args.entrada)) return 'Data de entrada inválida (AAAA-MM-DD).';
+  const q = (args.reserva || '').trim();
+  let query = supabase
+    .from('bookings')
+    .select('id, reference, guest_name, checkin_date, checkout_date, source, total_price, is_test, status')
+    .order('checkin_date', { ascending: false });
+  if (args.entrada) query = query.eq('checkin_date', args.entrada);
+  if (/^VS-/i.test(q)) query = query.eq('reference', q.toUpperCase());
+  else if (q.length >= 2) query = query.ilike('guest_name', `%${q.replace(/[%_,()]/g, '')}%`);
+  else if (!args.entrada) return 'Diz-me o nome, a referência ou a data de entrada da reserva.';
+  const { data } = await query.limit(5);
+  if (!data || data.length === 0) return `Não encontrei nenhuma reserva "${q || args.entrada}".`;
+  if (data.length > 1) {
+    return `Há ${data.length} reservas possíveis: ${data.map((b) => `${b.guest_name} a ${spokenDate(b.checkin_date, false)} (${b.reference})`).join(', ')}. Diz-me a referência ou a data de entrada.`;
+  }
+  const b = data[0];
+  if (b.source !== 'manual') {
+    return b.source === 'website'
+      ? `Não apago a ${b.reference}: é uma reserva do site, paga com cartão. Cancela-se no admin, com o reembolso.`
+      : `Não apago a ${b.reference}: vem do ${b.source === 'booking' ? 'Booking' : b.source === 'airbnb' ? 'Airbnb' : b.source === 'vrbo' ? 'VRBO' : b.source}. Cancela-se na plataforma; o calendário acompanha.`;
+  }
+
+  const canonical = { id: b.id };
+  if (!args.confirmacao) {
+    const lines = [
+      `Vou apagar ${b.is_test ? 'a reserva de TESTE' : 'a reserva directa'} ${b.reference} de ${b.guest_name}, ${spokenDate(b.checkin_date)} a ${spokenDate(b.checkout_date)}${!b.is_test && Number(b.total_price) > 0 ? `, ${Math.round(Number(b.total_price))} €` : ''}.`,
+      'Sai do admin, as datas reabrem no site já e nas plataformas na próxima leitura do calendário; apaga a limpeza dela e o link do guia deixa de funcionar.',
+    ];
+    if (!b.is_test && Number(b.total_price) > 0) lines.push('Atenção: não devolve dinheiro nenhum — se houve sinal ou pagamento, isso trata-se à parte.');
+    return lines.join('\n') + ASK(confirmationFor('apagar_reserva', canonical));
+  }
+  const bad = await checkConfirmation(supabase, 'apagar_reserva', canonical, args.confirmacao);
+  if (bad) return bad;
+  const result = await deleteBookingCascade(supabase, b);
+  if (!result.ok) return `Não consegui apagar: ${result.error}`;
+  await audit(`Apagou ${b.is_test ? 'a reserva de TESTE ' : 'a reserva '}${b.reference}: ${b.guest_name}, ${b.checkin_date} → ${b.checkout_date}`);
+  return `Feito: ${b.reference} apagada e datas reabertas.`;
+}
+
+// ---------------------------------------------------------------------------
+// enviar_email (ticket #2): from the Villa's address, same Resend sender as
+// the booking confirmations (src/lib/villa-email.ts).
+
+const EMAIL_DAILY_LIMIT = 20;
+
+export async function toolEnviarEmail(
+  supabase: SupabaseClient,
+  args: { para: string; assunto: string; texto: string; responder_a?: string; confirmacao?: string }
+): Promise<string> {
+  const para = (args.para || '').trim();
+  const assunto = (args.assunto || '').trim();
+  const texto = (args.texto || '').trim();
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(para)) return 'Endereço de email inválido.';
+  if (!assunto) return 'Falta o assunto.';
+  if (!texto) return 'Falta o texto.';
+
+  const today = new Date().toISOString().slice(0, 10);
+  const { count } = await supabase
+    .from('mcp_oauth_used')
+    .select('jti', { count: 'exact', head: true })
+    .like('jti', 'confirm-enviar_email:%')
+    .gte('used_at', `${today}T00:00:00Z`);
+  if ((count ?? 0) >= EMAIL_DAILY_LIMIT) return `Já enviei ${EMAIL_DAILY_LIMIT} emails hoje pelo assistente; é o limite diário.`;
+
+  const cfg = await villaEmailSettings(supabase);
+  // No blind copy when Bruno is the recipient himself (villa-email.ts skips it).
+  if (cfg.ownerCopy.toLowerCase() === para.toLowerCase()) cfg.ownerCopy = '';
+  const canonical = { para: para.toLowerCase(), assunto, texto, responder_a: (args.responder_a || '').trim() };
+  if (!args.confirmacao) {
+    return `Vou enviar um email da Villa Solria:\nDe: ${cfg.from}\nPara: ${para}\nAssunto: ${assunto}${canonical.responder_a ? '\n(Resposta no mesmo fio da mensagem original.)' : ''}\nAs respostas vêm para ${cfg.replyTo}, que te chega reencaminhado${cfg.ownerCopy ? `, e recebes uma cópia oculta em ${cfg.ownerCopy}` : ''}.\n\nTexto:\n«${texto}»${ASK(confirmationFor('enviar_email', canonical))}`;
+  }
+  const bad = await checkConfirmation(supabase, 'enviar_email', canonical, args.confirmacao);
+  if (bad) return bad;
+  const sent = await sendVillaEmail(supabase, { to: para, subject: assunto, text: texto, inReplyTo: canonical.responder_a || undefined });
+  if (!sent.ok) return `O email não saiu: ${sent.error}`;
+  await audit(`Enviou email a ${para}: ${assunto}`);
+  return `Feito: email enviado para ${para}${cfg.ownerCopy ? '; tens uma cópia no teu email' : ''}.`;
 }

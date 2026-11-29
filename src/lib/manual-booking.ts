@@ -46,6 +46,11 @@ export type ManualBookingInput = {
   link_external?: { external_source?: string; external_ref?: string };
   door_code?: string | null;
   invoice_details?: InvoiceDetailsInput;
+  /**
+   * Test booking (migration 039): no cleaning task (Leonor never sees it),
+   * no "Nova reserva" notification, not in the channel feeds or revenue.
+   */
+  is_test?: boolean;
 };
 
 function daysBetween(from: string, to: string): number {
@@ -228,6 +233,7 @@ export async function createManualBooking(
       message: messageBlob || null,
       reference,
       door_code: doorSnapshot,
+      is_test: body.is_test === true,
       // B2B invoice details (optional) — captured from the booking detail
       // modal / quick-create form. Stored as JSONB so we can add fields
       // later without a migration. Empty objects are normalized to NULL
@@ -300,7 +306,10 @@ export async function createManualBooking(
     adoptsExternalTask = !externalTask || externalTask.cleaning_date === checkout_date;
   }
 
-  if (isEnrichingExternal && adoptsExternalTask) {
+  const isTest = body.is_test === true;
+  if (isTest) {
+    // A test stay has no cleaning: nothing reaches Leonor's lists.
+  } else if (isEnrichingExternal && adoptsExternalTask) {
     await supabase
       .from('cleaning_tasks')
       .update({
@@ -342,7 +351,7 @@ export async function createManualBooking(
       notes: `Ref: ${reference}`,
     }));
 
-  if (validMidStays.length > 0) {
+  if (validMidStays.length > 0 && !isTest) {
     await supabase.from('cleaning_tasks').insert(validMidStays);
   }
 
@@ -417,7 +426,7 @@ export async function createManualBooking(
     ok: true,
     booking_id: bookingId,
     reference,
-    mid_stays_created: validMidStays.length,
+    mid_stays_created: isTest ? 0 : validMidStays.length,
     guide_token: (inserted as { guide_token?: string | null }).guide_token || null,
     language: (inserted as { language?: string | null }).language || 'pt',
     guest_name,
