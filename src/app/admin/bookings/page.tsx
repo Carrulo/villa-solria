@@ -6,18 +6,7 @@ import type { Booking } from '@/lib/supabase';
 import { CheckCircle, XCircle, Filter, Plus, X as XIcon, ChevronLeft, ChevronRight, StickyNote, Trash2, Link as LinkIcon, Unlink, BookOpen, Share2 } from 'lucide-react';
 import { COUNTRIES, countryToLanguage, countryFlag } from '@/lib/countries';
 import { adminFetch } from '@/lib/admin-fetch';
-
-// The guide speaks French, the rest of the site doesn't (next-intl routes
-// pt/en/es/de only), so a French guide lives at /en/guia/<token>?lang=fr.
-const GUIDE_LANGS = ['pt', 'en', 'es', 'de', 'fr'] as const;
-function guideUrl(origin: string, lang: string, token: string): string {
-  return lang === 'fr' ? `${origin}/en/guia/${token}?lang=fr` : `${origin}/${lang}/guia/${token}`;
-}
-
-/** Where the guest reviews the stay — same private token as the guide. */
-function reviewUrl(origin: string, lang: string, token: string): string {
-  return lang === 'fr' ? `${origin}/en/avaliar/${token}?lang=fr` : `${origin}/${lang}/avaliar/${token}`;
-}
+import { GUIDE_LANGS, guideUrl, reviewUrl } from '@/lib/guide-url';
 
 interface BlockedDateRow {
   id: string;
