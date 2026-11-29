@@ -16,6 +16,7 @@ export async function GET(request: Request) {
       .from('bookings')
       .select('id, total_price, status, payment_status, created_at, checkin_date, num_nights, source')
       .neq('status', 'cancelled')
+      .eq('is_test', false) // test bookings don't count (migration 039)
       .order('created_at', { ascending: false });
 
     if (error) {

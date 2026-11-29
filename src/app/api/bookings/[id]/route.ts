@@ -1,20 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase-server';
 import { requireAdmin } from '@/lib/admin-auth';
+import { deleteBookingCascade } from '@/lib/delete-booking';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-
-function datesInRange(start: string, endExclusive: string): string[] {
-  const out: string[] = [];
-  const d = new Date(start + 'T00:00:00Z');
-  const stop = new Date(endExclusive + 'T00:00:00Z');
-  while (d < stop) {
-    out.push(d.toISOString().slice(0, 10));
-    d.setUTCDate(d.getUTCDate() + 1);
-  }
-  return out;
-}
 
 export async function DELETE(
   req: Request,
@@ -57,26 +47,10 @@ export async function DELETE(
     );
   }
 
-  // Remove derived rows first. These are best-effort; the main delete is
-  // what matters and we cascade nothing in DB.
-  await supabase.from('cleaning_tasks').delete().eq('booking_id', id);
-
-  // blocked_dates entries created by this manual/website booking — match
-  // by date range + source 'website' (manual bookings also stamp 'website').
-  if (booking.source === 'website' || booking.source === 'manual') {
-    const dates = datesInRange(booking.checkin_date, booking.checkout_date);
-    if (dates.length > 0) {
-      await supabase
-        .from('blocked_dates')
-        .delete()
-        .in('date', dates)
-        .eq('source', 'website');
-    }
-  }
-
-  const { error: delErr } = await supabase.from('bookings').delete().eq('id', id);
-  if (delErr) {
-    return NextResponse.json({ error: delErr.message }, { status: 500 });
+  // Shared with the voice assistant: src/lib/delete-booking.ts.
+  const result = await deleteBookingCascade(supabase, booking);
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: 500 });
   }
 
   return NextResponse.json({

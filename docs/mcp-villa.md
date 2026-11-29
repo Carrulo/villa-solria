@@ -107,3 +107,26 @@ Testado a 29 Nov contra produção:
 - Página **/admin/tickets**: chega-se pelo menu Operações → Tickets e usa a API `/api/tickets` com `requireAdmin`.
 - Ferramentas de voz: `ticket_criar` (sem confirmação), `tickets_listar` e `ticket_actualizar`. A lógica está em `src/lib/tickets.ts`.
 - **Desenvolvimento**: uma sessão do Claude Code lê os tickets abertos (`select * from villa_tickets where status in ('aberto','em_curso')`), trata-os e marca-os como `feito` com uma nota. Não há nada automático.
+
+## Tickets #1 e #2 (29 Nov)
+
+**#1 — reservas de teste e `apagar_reserva`**
+- `bookings.is_test` (migração 039). Uma reserva de teste (`criar_reserva` com `teste: true`):
+  - não cria limpeza, por isso nunca chega às listas da Leonor;
+  - não gera aviso "Nova reserva", porque o trigger `notify_new_booking` a ignora;
+  - fica fora dos feeds iCal (`villa-solria.ics` e `export`), ou seja, não fecha datas no Booking, Airbnb nem VRBO, só no site;
+  - fica fora das contas (`/admin` e `/api/payments/stats`).
+- `apagar_reserva`: só apaga reservas com `source='manual'`, sejam directas ou de teste. As do Booking/Airbnb/VRBO cancelam-se na plataforma e as do site (pagas por cartão) no admin, com reembolso. Funciona em dois passos com confirmação e só com o sim expresso do Bruno.
+- Usa `deleteBookingCascade()` (`src/lib/delete-booking.ts`), a mesma função do botão apagar do admin. Remove a limpeza, as limpezas semanais (`Ref: <referência>`), as `blocked_dates` do site e a própria reserva. O guia deixa de abrir e as plataformas reabrem as datas na leitura seguinte do feed.
+
+**#2 — `enviar_email`**
+- `src/lib/villa-email.ts` usa a mesma conta Resend e o mesmo remetente das confirmações (`settings.resend_api_key` / `email_from_address` = `reservas@villasolria.com`).
+- DNS verificado a 29 Nov:
+  - DKIM `resend._domainkey` ✓;
+  - SPF `send.villasolria.com` (amazonses) ✓;
+  - DMARC `p=none` (passa pelo alinhamento do DKIM);
+  - MX do domínio principal na Cloudflare Email Routing, que reencaminha para o Bruno.
+- `reply_to` = o endereço da Villa, por isso as respostas chegam ao Bruno pelo reencaminhamento. A cópia oculta vai para `notify_owner_email` (carrulo@msn.com); o endereço pessoal nunca fica visível ao destinatário.
+- Responder no mesmo fio: passar o Message-ID original em `responder_a`, que gera os cabeçalhos `In-Reply-To` e `References`, e começar o assunto por "Re:".
+- Limite de 20 por dia; dois passos com confirmação; aviso no Telegram.
+- Teste a 29 Nov: email para carrulo@msn.com → Resend `delivered`. Falta confirmar que chegou à caixa de entrada (e não ao lixo) e que uma resposta a ele volta ao Bruno.

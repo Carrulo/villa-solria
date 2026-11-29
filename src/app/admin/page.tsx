@@ -47,7 +47,8 @@ export default function AdminDashboard() {
   useEffect(() => {
     (async () => {
       const [{ data: bks }, { data: bd }] = await Promise.all([
-        supabase.from('bookings').select('*').order('created_at', { ascending: false }),
+        // Test bookings (migration 039) stay out of the figures.
+        supabase.from('bookings').select('*').eq('is_test', false).order('created_at', { ascending: false }),
         supabase.from('blocked_dates').select('date, source'),
       ]);
       setBookings((bks || []) as Booking[]);
