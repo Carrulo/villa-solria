@@ -69,8 +69,26 @@ Na primeira vez que usa uma ferramenta, o Claude pode pedir permissão. Escolher
 - `node scripts/mcp-e2e.mjs http://localhost:3000 .env.local '[["reservas",{}]]'` — o script testa metadados, 401, DCR, recusa de redirect alheio, PKCE, reuso de código e de refresh, token de outro utilizador, `initialize`/`tools/list` e cada ferramenta. Assina o código de autorização com o segredo local, como se fosse a aprovação. Em `.env.local` do worktree: chaves do Supabase + `MCP_*`.
 - MCP Inspector: `npx @modelcontextprotocol/inspector`. Escolher Streamable HTTP, URL `http://localhost:3000/api/mcp`, e fazer o fluxo OAuth com o callback `http://localhost:6274/oauth/callback`.
 
-## Fase 2 (escrita) — ainda não feita, precisa do sim do Bruno
+## Fase 2 (escrita) — `src/lib/mcp/write-tools.ts` (29 Nov, sim do Bruno)
 
-- `whatsapp_enviar(numero, texto)` → insere em `whatsapp_outbox`; reserva manual; bloquear datas.
-- Cada uma com `annotations.destructiveHint: true` e o parâmetro `confirmar: true`. Primeiro chamada sem confirmar, que devolve o resumo; o Claude lê-o em voz alta; só depois a chamada com `confirmar`.
-- **Risco**: o Baileys é uma API não oficial. Enviar a hóspedes, isto é, a números que nunca escreveram à Villa, aumenta o risco de o WhatsApp bloquear o 965 671 411. Hoje só envia ao Bruno e à Leonor. Regra mínima a propor: só responder a quem já escreveu nos últimos dias.
+Cada escrita é feita em **dois passos**:
+1. A primeira chamada não muda nada. Devolve um resumo e um código `confirmacao`, que é a assinatura HMAC dos argumentos exactos, válida 10 min e de uso único (`mcp_oauth_used`, prefixo `confirm-<ferramenta>:`).
+2. O Claude lê o resumo, espera pelo sim e chama outra vez com os mesmos dados e esse código.
+
+Recusas: texto ou datas diferentes, código expirado ou repetido. Cada escrita confirmada manda uma linha "🤖 Assistente de voz" para o Telegram, que não vai para o WhatsApp.
+
+| Ferramenta | O que faz | Limites |
+|---|---|---|
+| `whatsapp_enviar` | Insere em `whatsapp_outbox`; o Mac mini envia do 965 671 411 | Só para o Bruno (`notify_owner_whatsapp`), a empregada (`cleaner_phone`) ou quem **escreveu à Villa nos últimos 7 dias**. Máximo 20 por dia. Protege o número contra bloqueio, porque o Baileys não é oficial |
+| `criar_reserva` | `createManualBooking()` (`src/lib/manual-booking.ts`, a mesma da rota do admin): reserva `manual` confirmada e paga, limpeza de saída, guia, email ao hóspede se houver email | Recusa datas ocupadas. Estadias das plataformas sem ficha convertem-se no admin |
+| `bloquear_datas` | Linhas `blocked_dates` com `source='manual'` | Só noites livres, no máximo 120 |
+| `desbloquear_datas` | Apaga só `source='manual'` | Não mexe em reservas nem nos feeds das plataformas |
+
+**Bloqueios chegam às plataformas**: desde a fase 2, `/api/ical/villa-solria.ics` e `/api/ical/export` exportam também os bloqueios manuais (`manualBlockRanges()` em `availability.ts`, `UID:manual-<data>`). Antes só exportavam `bookings`, por isso um bloqueio fechava só o site. O sync do iCal só apaga linhas da fonte de cada canal, e os bloqueios manuais ficam.
+
+Testado a 29 Nov contra produção:
+- Número que não escreveu → recusado.
+- Texto trocado e repetição → recusados.
+- Envio ao Bruno → `sent`.
+- Resumo de reserva (Yaroslav, 1 Jan-26 Mar, 5 040 €) e conflito com Celia recusado.
+- Bloqueio de 10 a 12 Nov 2027 → apareceu no feed → desbloqueado.

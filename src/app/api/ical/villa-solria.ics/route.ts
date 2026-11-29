@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase-server';
+import { manualBlockRanges } from '@/lib/availability';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,6 +64,17 @@ export async function GET() {
       lines.push(`UID:${b.id}@villasolria.com`);
       lines.push(`DTSTART;VALUE=DATE:${toICalDate(b.checkin_date)}`);
       lines.push(`DTEND;VALUE=DATE:${toICalDate(b.checkout_date)}`);
+      lines.push('SUMMARY:Reserved');
+      lines.push('END:VEVENT');
+    }
+
+    // Nights closed by hand (no booking row) — see manualBlockRanges().
+    for (const r of await manualBlockRanges(supabase)) {
+      lines.push('BEGIN:VEVENT');
+      lines.push(`DTSTAMP:${dtstamp}`);
+      lines.push(`UID:manual-${r.from}@villasolria.com`);
+      lines.push(`DTSTART;VALUE=DATE:${toICalDate(r.from)}`);
+      lines.push(`DTEND;VALUE=DATE:${toICalDate(r.to)}`);
       lines.push('SUMMARY:Reserved');
       lines.push('END:VEVENT');
     }

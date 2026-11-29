@@ -41,7 +41,7 @@ export function oauthConfigured(): boolean {
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString('base64url');
 
-type Typ = 'client' | 'code' | 'access' | 'refresh';
+type Typ = 'client' | 'code' | 'access' | 'refresh' | 'confirm';
 
 export function sign(typ: Typ, payload: Record<string, unknown>): string {
   const key = secret();
