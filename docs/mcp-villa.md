@@ -37,11 +37,18 @@ Numa conta pessoal, o claude.ai não deixa pôr um cabeçalho fixo. Por isso o a
 
 ## Adicionar no claude.ai (passo a passo)
 
+**É só para o Bruno.** Não pode ficar disponível à equipa Kontrolsat. O URL não se partilha no cofre, no CLAUDE.md da Kontrolsat nem em chats da equipa.
+
+**Que conta usar:**
+- **Conta pessoal (Free/Pro/Max), recomendado.** Só aí existe "Adicionar conector personalizado" nas definições pessoais, e o conector fica só nessa conta.
+- **Conta Team da Kontrolsat.** No Team os membros não podem adicionar conectores personalizados. Só o Owner os adiciona, em Organization settings → Connectors, e o conector **aparece na lista de toda a equipa**: o nome, e possivelmente o URL. Cada membro liga-se com o seu próprio OAuth. Os dados continuam protegidos: a página `/mcp/autorizar` exige o login do admin do site, e a aprovação e os tokens só são aceites para a conta em `MCP_OWNER_USER_ID`. Um colega que carregue em "Connect" fica parado no login, ou recebe "Esta conta não pode autorizar o assistente". Mesmo assim, o conector fica à vista de todos. Só se usa este caminho com o sim explícito do Bruno.
+
+Com conta pessoal:
 1. No computador, abrir claude.ai → **Definições → Conectores** → **Adicionar conector personalizado**.
 2. Nome `Villa Solria`, URL `https://villasolria.com/api/mcp`. Deixar a autenticação em automático (OAuth, sem client id).
 3. Abre-se uma janela em villasolria.com/mcp/autorizar. Entrar com o email e a palavra-passe do admin → **Autorizar**.
-4. Numa conversa nova, ligar o conector no menu de ferramentas (ícone dos controlos). Testar por escrito: "quem vem esta semana à Villa?"
-5. No telemóvel, o conector aparece sozinho (mesma conta). Abrir uma conversa, confirmar que **Villa Solria** está ligado nas ferramentas e carregar no botão de voz. Exemplos:
+4. Numa conversa nova, ligar o conector no menu de ferramentas e testar por escrito: "quem vem esta semana à Villa?"
+5. No telemóvel, entrar com a **mesma conta**. O conector aparece sozinho; ligá-lo na conversa e usar o botão de voz. Exemplos:
    - "A casa está livre de 10 a 17 de janeiro?"
    - "Quanto custa de 4 de janeiro a 3 de março para duas pessoas?"
    - "Que limpezas há nas próximas duas semanas?"
