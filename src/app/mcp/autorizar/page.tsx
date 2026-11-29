@@ -17,6 +17,8 @@ function Approve() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session ? 'in' : 'out'));
@@ -42,13 +44,13 @@ function Approve() {
     else setSession('in');
   }
 
-  async function decide(deny: boolean) {
+  async function call(payload: Record<string, unknown>) {
     setBusy(true);
     setError('');
     const res = await adminFetch('/api/mcp/oauth/approve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: params.toString(), deny }),
+      body: JSON.stringify({ query: params.toString(), ...payload }),
     });
     const j = await res.json().catch(() => ({}));
     if (j.redirect) {
@@ -56,8 +58,20 @@ function Approve() {
       return;
     }
     setBusy(false);
+    if (j.challenge) {
+      setChallenge(j.challenge);
+      setCode('');
+      return;
+    }
+    if (j.expired) setChallenge(null);
     setError(j.error || `Erro ${res.status}`);
   }
+
+  const decide = (deny: boolean) => call({ deny });
+  const confirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!busy) call({ challenge, code });
+  };
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-stone-50 px-4">
@@ -90,7 +104,26 @@ function Approve() {
             </button>
           </form>
         )}
-        {session === 'in' && (
+        {session === 'in' && challenge && (
+          <form onSubmit={confirm} className="space-y-3">
+            <p className="text-sm text-stone-700">
+              Enviei um código para o Telegram da Villa. Escreve-o aqui — vale 5 minutos e só serve uma vez.
+            </p>
+            <input
+              autoFocus
+              required
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="VS-XXXX-XXXX"
+              className="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm font-mono tracking-wider uppercase"
+            />
+            <button disabled={busy} className="w-full bg-stone-900 text-white rounded-lg py-2 text-sm disabled:opacity-50">
+              Confirmar
+            </button>
+          </form>
+        )}
+        {session === 'in' && !challenge && (
           <>
             <p className="text-sm text-stone-700">
               <strong>{clientName}</strong> quer acesso às reservas, disponibilidade, preços, limpezas, contactos de
@@ -98,7 +131,7 @@ function Approve() {
             </p>
             <p className="text-xs text-stone-500">
               Para cortar o acesso mais tarde: remover o conector no Claude, ou subir{' '}
-              <code>mcp_token_version</code> nas definições.
+              <code>mcp_token_version</code> nas definições. Ao carregar em Autorizar chega um código ao Telegram.
             </p>
             <div className="flex gap-2">
               <button

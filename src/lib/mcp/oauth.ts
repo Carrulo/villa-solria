@@ -186,3 +186,25 @@ export function authorizationServerMetadata() {
     scopes_supported: [SCOPE],
   };
 }
+
+// ---------------------------------------------------------------------------
+// Telegram code — second factor after the admin login (migration 036).
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
+export const TELEGRAM_CODE_TTL = 5 * 60;
+export const TELEGRAM_CODE_TRIES = 3;
+
+/** "VS-7KQ2-M9XD": groups of four, easy to read off the phone. */
+export function newTelegramCode(): string {
+  const bytes = randomBytes(8);
+  const chars = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  return `VS-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+}
+
+/** Hash of the code as typed: case, spaces, dashes and the "VS" prefix don't matter. */
+export function hashTelegramCode(raw: string): string {
+  const key = secret();
+  if (!key) throw new Error('MCP_OAUTH_SECRET em falta');
+  const canon = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^VS/, '');
+  return createHmac('sha256', key).update(`tgcode.${canon}`).digest('hex');
+}

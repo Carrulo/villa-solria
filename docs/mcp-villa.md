@@ -21,7 +21,14 @@ Numa conta pessoal, o claude.ai não deixa pôr um cabeçalho fixo. Por isso o a
 
 1. O claude.ai regista-se sozinho em `/api/mcp/oauth/register` (DCR). O `client_id` é a lista assinada dos endereços de retorno. Só são aceites `https://claude.ai/api/mcp/auth_callback` e endereços loopback (`localhost` / `127.0.0.1`, para o Claude Code e o MCP Inspector).
 2. `/api/mcp/oauth/authorize` reencaminha para **`/mcp/autorizar`**. Essa página fica fora de `/admin` para o login não perder os parâmetros. Tem o seu próprio formulário de login.
-3. O botão **Autorizar** chama `/api/mcp/oauth/approve`. Só aceita a conta Supabase em `MCP_OWNER_USER_ID`, e nenhuma outra, mesmo com sessão iniciada. O signup do Supabase ainda está aberto.
+3. O botão **Autorizar** chama `/api/mcp/oauth/approve`. Há duas fechaduras:
+   - **Conta**: só a conta Supabase em `MCP_OWNER_USER_ID`, e nenhuma outra, mesmo com sessão iniciada. O signup do Supabase ainda está aberto.
+   - **Código no Telegram** (pedido do Bruno a 29 Nov, "como nos mails", o mesmo padrão dos convites do `mail-mcp`/`cofre-mcp`): chega ao Telegram da Villa um código `VS-XXXX-XXXX` e o código OAuth só é emitido quando esse código é escrito na página.
+     - Vale 5 min, serve uma vez, e 3 erros queimam-no. Só se guarda o hash (HMAC com `MCP_OAUTH_SECRET`), na tabela `mcp_oauth_challenges` (migração 036).
+     - Está preso ao PKCE do pedido que o gerou, por isso não serve para outro pedido. No máximo 5 códigos por cada 15 min.
+     - A mensagem com o código não é copiada para o WhatsApp e, se falhar, o texto não fica nas notificações do admin (`sendTelegramNotification(msg, { secret: true })`).
+     - Cada ligação bem sucedida manda "✅ Claude ligado à Villa Solria" com a hora e o IP.
+     - Se o Telegram falhar, não há maneira de ligar: é de propósito.
 4. `/api/mcp/oauth/token` troca o código por tokens e exige PKCE S256. O access token dura 1 h e o refresh token 90 dias, roda a cada uso e só vale uma vez (tabela `mcp_oauth_used`).
 - Metadados: `/.well-known/oauth-authorization-server` e `/.well-known/oauth-protected-resource[/api/mcp]`.
 - Os tokens são blobs assinados com HMAC (`MCP_OAUTH_SECRET`). Sem as variáveis de ambiente nada é emitido nem aceite (falha fechado).
@@ -41,12 +48,12 @@ Numa conta pessoal, o claude.ai não deixa pôr um cabeçalho fixo. Por isso o a
 
 **Que conta usar:**
 - **Conta pessoal (Free/Pro/Max), recomendado.** Só aí existe "Adicionar conector personalizado" nas definições pessoais, e o conector fica só nessa conta.
-- **Conta Team da Kontrolsat.** No Team os membros não podem adicionar conectores personalizados. Só o Owner os adiciona, em Organization settings → Connectors, e o conector **aparece na lista de toda a equipa**: o nome, e possivelmente o URL. Cada membro liga-se com o seu próprio OAuth. Os dados continuam protegidos: a página `/mcp/autorizar` exige o login do admin do site, e a aprovação e os tokens só são aceites para a conta em `MCP_OWNER_USER_ID`. Um colega que carregue em "Connect" fica parado no login, ou recebe "Esta conta não pode autorizar o assistente". Mesmo assim, o conector fica à vista de todos. Só se usa este caminho com o sim explícito do Bruno.
+- **Conta Team da Kontrolsat.** No Team os membros não podem adicionar conectores personalizados. Só o Owner os adiciona, em Organization settings → Connectors, e o conector **aparece na lista de toda a equipa**: o nome, e possivelmente o URL. Cada membro liga-se com o seu próprio OAuth. Os dados continuam protegidos: a página `/mcp/autorizar` exige o login do admin do site, e a aprovação e os tokens só são aceites para a conta em `MCP_OWNER_USER_ID`. Um colega que carregue em "Connect" fica parado no login. Se tivesse a palavra-passe do admin, ficava parado no código do Telegram, que só chega ao Bruno. Mesmo assim, o conector fica à vista de todos. Com o código do Telegram, o Bruno aceita este caminho (29 Nov).
 
 Com conta pessoal:
 1. No computador, abrir claude.ai → **Definições → Conectores** → **Adicionar conector personalizado**.
 2. Nome `Villa Solria`, URL `https://villasolria.com/api/mcp`. Deixar a autenticação em automático (OAuth, sem client id).
-3. Abre-se uma janela em villasolria.com/mcp/autorizar. Entrar com o email e a palavra-passe do admin → **Autorizar**.
+3. Abre-se uma janela em villasolria.com/mcp/autorizar. Entrar com o email e a palavra-passe do admin → **Autorizar** → escrever o código `VS-…` que chega ao Telegram → **Confirmar**.
 4. Numa conversa nova, ligar o conector no menu de ferramentas e testar por escrito: "quem vem esta semana à Villa?"
 5. No telemóvel, entrar com a **mesma conta**. O conector aparece sozinho; ligá-lo na conversa e usar o botão de voz. Exemplos:
    - "A casa está livre de 10 a 17 de janeiro?"

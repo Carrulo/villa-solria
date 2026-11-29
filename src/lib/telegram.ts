@@ -15,8 +15,20 @@ import { queueWhatsApp, telegramToWhatsApp } from './whatsapp-outbox';
  * message), and on final failure leaves a row in `notifications`, which
  * the admin bell shows and which outlives the logs.
  */
-export async function sendTelegramNotification(message: string): Promise<void> {
+export async function sendTelegramNotification(
+  message: string,
+  options: {
+    /**
+     * For secrets (the voice-assistant login code): Telegram only — not
+     * copied to WhatsApp — and on failure the text is NOT kept in
+     * `notifications`, where the admin bell would show it.
+     */
+    secret?: boolean;
+  } = {}
+): Promise<boolean> {
   const supabase = createServerClient();
+  const recordFailure = (sb: typeof supabase, msg: string, reason: string) =>
+    recordFailureRow(sb, options.secret ? 'mensagem com código (texto omitido)' : msg, reason);
   try {
     const { data: rows } = await supabase
       .from('settings')
@@ -30,7 +42,7 @@ export async function sendTelegramNotification(message: string): Promise<void> {
 
     // Every owner alert also goes to WhatsApp when a number is set
     // (/admin/settings). Telegram stays as the fallback channel.
-    if (settings['notify_owner_whatsapp']) {
+    if (settings['notify_owner_whatsapp'] && !options.secret) {
       await queueWhatsApp(settings['notify_owner_whatsapp'], telegramToWhatsApp(message));
     }
 
@@ -39,7 +51,7 @@ export async function sendTelegramNotification(message: string): Promise<void> {
 
     if (!botToken || !chatId) {
       await recordFailure(supabase, message, 'token ou chat ID do Telegram em falta');
-      return;
+      return false;
     }
 
     let parseMode: 'Markdown' | undefined = 'Markdown';
@@ -57,7 +69,7 @@ export async function sendTelegramNotification(message: string): Promise<void> {
           // The Stripe webhook has maxDuration 30 s for email + Telegram.
           signal: AbortSignal.timeout(8000),
         });
-        if (res.ok) return;
+        if (res.ok) return true;
 
         const body = await res.text();
         lastError = `HTTP ${res.status}: ${body.slice(0, 300)}`;
@@ -75,13 +87,15 @@ export async function sendTelegramNotification(message: string): Promise<void> {
     }
 
     await recordFailure(supabase, message, lastError);
+    return false;
   } catch (err) {
     console.error('[telegram] Failed to send notification:', err);
     await recordFailure(supabase, message, err instanceof Error ? err.message : String(err));
+    return false;
   }
 }
 
-async function recordFailure(
+async function recordFailureRow(
   supabase: ReturnType<typeof createServerClient>,
   message: string,
   reason: string
