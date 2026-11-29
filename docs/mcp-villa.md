@@ -12,6 +12,7 @@ Conector personalizado do claude.ai para gerir a casa a falar: reservas, disponi
   - `limpezas`: `loadCleaningSchedule()` mais as limpezas a meio da estadia.
   - `hospede`: ficha, telefone, link do guia (`src/lib/guide-url.ts`). O código da porta só sai com `incluir_codigo_porta: true`.
   - `whatsapp_conversas` / `whatsapp_ler`: tabela `whatsapp_messages` (migração 035).
+- **Limite conhecido**: o feed iCal do Booking deixa de exportar uma estadia quando ela começa (ver CLAUDE.md). Uma estadia do Booking sem ficha em `bookings` pode aparecer como livre a partir do dia de entrada. Nesse caso, `disponibilidade` dá a mesma resposta que o site daria.
 - **Fase 1 só lê.** Nenhuma ferramenta escreve na base de dados nem envia mensagens.
 
 ## Autenticação (OAuth 2.1, `src/lib/mcp/oauth.ts`)

@@ -19,6 +19,16 @@ const nextConfig: NextConfig = {
       { source: '/:locale(en|es|de)/avaliar/:path*', headers: NOINDEX },
       { source: '/booking/:path*', headers: NOINDEX },
       { source: '/:locale(en|es|de)/booking/:path*', headers: NOINDEX },
+      // OAuth approval for the voice assistant: never inside someone
+      // else's frame, or a click on "Autorizar" could be stolen.
+      {
+        source: '/mcp/:path*',
+        headers: [
+          ...NOINDEX,
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+        ],
+      },
     ];
   },
   images: {
