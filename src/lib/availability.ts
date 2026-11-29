@@ -98,3 +98,72 @@ export async function findAvailabilityConflict(
 
   return null;
 }
+
+export interface OccupiedRange {
+  /** First occupied night. */
+  from: string;
+  /** Morning the house is free again (half-open, like a checkout). */
+  to: string;
+  /** Who or what holds it, for the host. */
+  labels: string[];
+}
+
+function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Every occupied night between `from` and `to` (half-open), from the same
+ * two sources and statuses as `findAvailabilityConflict`, merged into
+ * contiguous ranges. The free periods are the gaps between them.
+ */
+export async function listOccupiedRanges(
+  supabase: Supabase,
+  from: string,
+  to: string
+): Promise<OccupiedRange[]> {
+  const [{ data: bookingRows }, { data: blockedRows }] = await Promise.all([
+    supabase
+      .from('bookings')
+      .select('guest_name, checkin_date, checkout_date, status, source')
+      .in('status', HOLDING_STATUSES as unknown as string[])
+      .lt('checkin_date', to)
+      .gt('checkout_date', from),
+    supabase
+      .from('blocked_dates')
+      .select('date, source')
+      .gte('date', from)
+      .lt('date', to)
+      .order('date')
+      .limit(2000),
+  ]);
+
+  const nights = new Map<string, Set<string>>();
+  const mark = (iso: string, label: string) => {
+    if (iso < from || iso >= to) return;
+    if (!nights.has(iso)) nights.set(iso, new Set());
+    nights.get(iso)!.add(label);
+  };
+
+  for (const b of bookingRows || []) {
+    const label = b.guest_name || `reserva ${b.source || ''}`.trim();
+    for (let d = b.checkin_date as string; d < (b.checkout_date as string); d = addDays(d, 1)) {
+      mark(d, b.status === 'pending_payment' ? `${label} (pagamento a decorrer)` : label);
+    }
+  }
+  for (const r of blockedRows || []) mark(r.date as string, (r.source as string) || 'bloqueado');
+
+  const ranges: OccupiedRange[] = [];
+  for (const iso of [...nights.keys()].sort()) {
+    const last = ranges[ranges.length - 1];
+    if (last && last.to === iso) {
+      last.to = addDays(iso, 1);
+      for (const l of nights.get(iso)!) if (!last.labels.includes(l)) last.labels.push(l);
+    } else {
+      ranges.push({ from: iso, to: addDays(iso, 1), labels: [...nights.get(iso)!] });
+    }
+  }
+  return ranges;
+}

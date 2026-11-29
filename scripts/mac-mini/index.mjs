@@ -6,6 +6,11 @@
 // Pairing: set WA_PAIR_NUMBER=351XXXXXXXXX in .env and restart; the code
 // to type in WhatsApp → Dispositivos ligados → Ligar com número de telefone
 // appears in status.json and the log. A QR is also written to qr.png.
+//
+// Since 2026-11-29 it also logs every message this number sends or
+// receives into public.whatsapp_messages (migration 035), so the voice
+// assistant (/api/mcp) can read conversations. The role can only INSERT
+// there. Groups, broadcasts, status updates and channels are skipped.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +21,11 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  isJidBroadcast,
+  isJidGroup,
+  isJidStatusBroadcast,
+  isPnUser,
+  normalizeMessageContent,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
 
@@ -42,6 +52,9 @@ async function connect() {
   const { version } = await fetchLatestBaileysVersion();
   sock = makeWASocket({ version, auth: state, logger: pino({ level: 'warn' }), browser: Browsers.macOS("Chrome") });
   sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('messages.upsert', ({ messages }) => {
+    for (const m of messages) logMessage(m).catch((e) => log('log error', e.message));
+  });
   sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr) {
       await QRCode.toFile(path.join(dir, 'qr.png'), qr, { width: 512 });
@@ -73,6 +86,55 @@ async function connect() {
       setTimeout(connect, 5_000);
     }
   });
+}
+
+// --- message log ---------------------------------------------------------
+
+const digits = (jid) => (jid || '').split('@')[0].split(':')[0].replace(/\D/g, '') || null;
+
+/** Phone number (digits) behind a chat, also when WhatsApp hides it behind a LID. */
+async function phoneOf(key) {
+  if (isPnUser(key.remoteJid)) return digits(key.remoteJid);
+  if (isPnUser(key.remoteJidAlt)) return digits(key.remoteJidAlt);
+  try {
+    const pn = await sock.signalRepository?.lidMapping?.getPNForLID(key.remoteJid);
+    if (pn) return digits(pn);
+  } catch {}
+  return null;
+}
+
+function describe(message) {
+  const c = normalizeMessageContent(message);
+  if (!c) return null;
+  if (c.protocolMessage || c.senderKeyDistributionMessage && Object.keys(c).length === 1) return null;
+  if (c.conversation) return { kind: 'text', body: c.conversation };
+  if (c.extendedTextMessage) return { kind: 'text', body: c.extendedTextMessage.text };
+  if (c.imageMessage) return { kind: 'image', body: `[imagem]${c.imageMessage.caption ? ' ' + c.imageMessage.caption : ''}` };
+  if (c.videoMessage) return { kind: 'video', body: `[vídeo]${c.videoMessage.caption ? ' ' + c.videoMessage.caption : ''}` };
+  if (c.audioMessage) return { kind: 'audio', body: c.audioMessage.ptt ? '[mensagem de voz]' : '[áudio]' };
+  if (c.documentMessage) return { kind: 'document', body: `[documento ${c.documentMessage.fileName || ''}]`.replace(' ]', ']') };
+  if (c.stickerMessage) return { kind: 'sticker', body: '[autocolante]' };
+  if (c.locationMessage) return { kind: 'location', body: '[localização]' };
+  if (c.contactMessage) return { kind: 'contact', body: `[contacto ${c.contactMessage.displayName || ''}]`.replace(' ]', ']') };
+  if (c.reactionMessage) return c.reactionMessage.text ? { kind: 'reaction', body: `[reagiu ${c.reactionMessage.text}]` } : null;
+  return { kind: 'other', body: `[${Object.keys(c)[0] || 'mensagem'}]` };
+}
+
+async function logMessage(m) {
+  const jid = m.key?.remoteJid;
+  if (!jid || !m.key.id || !m.message) return;
+  if (isJidGroup(jid) || isJidBroadcast(jid) || isJidStatusBroadcast(jid) || jid.endsWith('@newsletter')) return;
+  const d = describe(m.message);
+  if (!d) return;
+  const ts = Number(m.messageTimestamp) || Math.floor(Date.now() / 1000);
+  // No conflict target: the role can INSERT but not SELECT, and naming the
+  // arbiter columns would need SELECT on them.
+  await db.query(
+    `insert into whatsapp_messages (jid, wa_id, phone, direction, push_name, kind, body, sent_at)
+     values ($1, $2, $3, $4, $5, $6, $7, to_timestamp($8))
+     on conflict do nothing`,
+    [jid, m.key.id, await phoneOf(m.key), m.key.fromMe ? 'out' : 'in', m.key.fromMe ? null : m.pushName || null, d.kind, d.body, ts]
+  );
 }
 
 async function drain() {
