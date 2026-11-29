@@ -97,7 +97,7 @@ O Airbnb funciona em "host-only": o hóspede vê **"sem taxas adicionais"** e o 
 ---
 
 ## 6. Feito a 29 Nov
-- Câmara exterior declarada no **Airbnb** ("Existe uma câmara de segurança no exterior", com descrição: entrada, porta e fachada, só imagem, 7 dias, nenhuma no interior) e no **Booking** ("CCTV no exterior da propriedade: Sim"). **VRBO por fazer**: é preciso iniciar sessão no portal de parceiros.
+- Câmara exterior declarada no **Airbnb** ("Existe uma câmara de segurança no exterior", com descrição: entrada, porta e fachada, só imagem, 7 dias, nenhuma no interior) e no **Booking** ("CCTV no exterior da propriedade: Sim"). **VRBO** (29 Nov): parágrafo "Security camera" no fim da descrição (a política da Expedia exige localização e cobertura no texto do anúncio) + regra da casa personalizada com o mesmo aviso, que aparece no momento da reserva. As traduções manuais do VRBO (DE/ES/FR…) não têm o parágrafo; a regra cobre-as. Fotos do VRBO: ordenação automática deixada ligada, já abre com exterior/refeições ao ar livre.
 - **Fotos Airbnb**: o mosaico abre com vista aérea → deck → pérgola com vista → sala → quarto principal.
 - **Fotos Booking**: "Organização Inteligente" desligada; ordem nova: vista aérea → deck → pérgola → sala → quarto principal → varanda com vista → jardim → vista aérea do mar.
 - **Site**: nota do Booking passou a vir das definições (9,3 · 14) em todo o lado; "Reserve direto e poupe até 20%" junto ao preço no topo; subtítulo do topo com sombra para se ler.
