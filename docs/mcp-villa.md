@@ -62,7 +62,7 @@ Com conta pessoal:
    - "Qual é o telefone da Erzsébet?"
    - "Houve mensagens no WhatsApp da Villa hoje?"
 
-Na primeira vez que usa uma ferramenta, o Claude pode pedir permissão. Escolher "Permitir sempre", porque são todas só de leitura.
+Na primeira vez que usa uma ferramenta, o Claude pode pedir permissão. **Em chamada de voz esse pedido não se consegue aceitar e a ferramenta fica recusada** (aconteceu a 30 Nov com `bloquear_datas`: a casa ficou aberta com limpeza por fazer). Por isso, antes de usar por voz: claude.ai → Definições → Conectores → Villa Solria → pôr **"Permitir sempre"** em todas as ferramentas, incluindo as de escrita. É seguro porque as de escrita têm o código de confirmação em dois passos do próprio servidor. `bloquear_datas`/`desbloquear_datas` deixaram de ser marcadas `destructiveHint` (são reversíveis). Se uma ferramenta for recusada, as instruções mandam o assistente dizê-lo logo e abrir ticket urgente.
 
 ## Testar sem o claude.ai
 
