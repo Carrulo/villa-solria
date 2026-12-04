@@ -1,5 +1,6 @@
 // Hourly (pg_cron, migration 040). For each confirmed, non-test booking that
-// arrives within LEAD_DAYS and has no door code yet: create on the TTLock
+// arrives within LEAD_DAYS and has no personal door code yet (null, or the
+// admin's general code that manual bookings copy as a placeholder): create on the TTLock
 // lock a passcode = last 4 digits of the guest's phone, valid check-in 16:00
 // → check-out 11:00 (Lisbon), and store it on the booking (the guide shows
 // it). A code typed by hand (door_code without ttlock_pwd_id) is left alone.
@@ -15,7 +16,9 @@ import { lisbonMs, ttlockAddPasscode, ttlockConfigured, ttlockDeletePasscode, tt
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-const LEAD_DAYS = 3;
+// The guide opens 7 days before arrival (guia/[token]/page.tsx): the code
+// must already be there when the guest first opens it.
+const LEAD_DAYS = 7;
 const CHECKIN_HOUR = 16;
 const CHECKOUT_HOUR = 11;
 
@@ -62,10 +65,37 @@ export async function GET(request: Request) {
     .eq('is_test', false)
     .gte('checkout_date', today)
     .lte('checkin_date', addDays(today, LEAD_DAYS))
-    .is('door_code', null)
+    .is('ttlock_pwd_id', null)
     .order('checkin_date');
+  const { data: g } = await supabase.from('settings').select('value').eq('key', 'guide_door_code').maybeSingle();
+  const generalCode = typeof g?.value === 'string' ? g.value.trim() : '';
 
   for (const b of arriving || []) {
+    const current = (b.door_code || '').trim();
+    if (current && current !== generalCode) continue; // typed by hand: leave it
+    // The same guest staying on (a prolongation booked separately): they are
+    // inside with the previous code, which ends at 11h. Don't guess; tell
+    // Bruno. A different guest arriving the same day is a normal turnover.
+    const { data: prev } = await supabase
+      .from('bookings')
+      .select('guest_name, guest_phone')
+      .eq('status', 'confirmed')
+      .eq('checkout_date', b.checkin_date)
+      .neq('id', b.id)
+      .limit(1);
+    const p = prev?.[0];
+    const samePhone = p && normalisePhone(p.guest_phone || '').length >= 8 && normalisePhone(p.guest_phone || '') === normalisePhone(b.guest_phone || '');
+    const sameName = p && p.guest_name.trim().toLowerCase() === b.guest_name.trim().toLowerCase();
+    if (samePhone || sameName) {
+      log.push(`${b.reference} ${b.checkin_date}: prolongamento do mesmo hóspede — não gerado`);
+      if (!dry && !b.door_code_alerted_at) {
+        await sendTelegramNotification(
+          `🔐 ${b.guest_name} (${b.checkin_date}) é prolongamento da estadia anterior: não gerei código novo. Prolonga o código dele na app da TTLock até ${b.checkout_date} às 11h.`
+        );
+        await supabase.from('bookings').update({ door_code_alerted_at: new Date().toISOString() }).eq('id', b.id);
+      }
+      continue;
+    }
     const digits = normalisePhone(b.guest_phone || '');
     if (digits.length < 8) {
       log.push(`${b.reference} ${b.checkin_date}: sem telefone`);
