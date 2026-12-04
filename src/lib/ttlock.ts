@@ -65,3 +65,60 @@ export async function ttlockListLocks(): Promise<TTLockSummary[]> {
     hasGateway: Number(l.hasGateway) === 1,
   }));
 }
+
+/** POST a /v3 endpoint (form-encoded) with clientId, accessToken and date added. */
+export async function ttlockPost<T = Record<string, unknown>>(path: string, params: Record<string, string | number>): Promise<T> {
+  const token = await ttlockToken();
+  const body = new URLSearchParams({
+    clientId: process.env.TTLOCK_CLIENT_ID!,
+    accessToken: token,
+    date: String(Date.now()),
+    ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+  });
+  const res = await fetch(`${API}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+    cache: 'no-store',
+  });
+  const j = (await res.json().catch(() => ({}))) as T & { errcode?: number; errmsg?: string };
+  if (j.errcode && j.errcode !== 0) throw new Error(`TTLock ${path}: ${j.errmsg || j.errcode}`);
+  return j;
+}
+
+/** Epoch ms of a Lisbon wall-clock time (handles summer time). */
+export function lisbonMs(date: string, hour: number): number {
+  const [y, m, d] = date.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hour);
+  const lisbonHour = Number(
+    new Date(guess).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hour12: false })
+  );
+  return guess - (lisbonHour - hour) * 3600_000;
+}
+
+/** Custom period passcode, sent to the lock through the gateway. */
+export async function ttlockAddPasscode(lockId: number, code: string, name: string, startMs: number, endMs: number): Promise<number> {
+  const j = await ttlockPost<{ keyboardPwdId?: number }>('/v3/keyboardPwd/add', {
+    lockId,
+    keyboardPwd: code,
+    keyboardPwdName: name.slice(0, 50),
+    keyboardPwdType: 3,
+    startDate: startMs,
+    endDate: endMs,
+    addType: 2,
+  });
+  if (!j.keyboardPwdId) throw new Error('TTLock não devolveu o id do código');
+  return j.keyboardPwdId;
+}
+
+export async function ttlockDeletePasscode(lockId: number, keyboardPwdId: number): Promise<void> {
+  await ttlockPost('/v3/keyboardPwd/delete', { lockId, keyboardPwdId, deleteType: 2 });
+}
+
+/** The villa has one lock; TTLOCK_LOCK_ID pins it if more ever appear. */
+export async function ttlockVillaLockId(): Promise<number> {
+  if (process.env.TTLOCK_LOCK_ID) return Number(process.env.TTLOCK_LOCK_ID);
+  const locks = await ttlockListLocks();
+  if (locks.length !== 1) throw new Error(`Esperava 1 fechadura na conta TTLock, há ${locks.length}`);
+  return locks[0].lockId;
+}
