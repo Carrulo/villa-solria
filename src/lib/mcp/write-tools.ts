@@ -198,7 +198,7 @@ export async function toolWhatsappEnviar(
   const r = await resolveRecipient(supabase, args.contacto || '');
   if (typeof r === 'string') return r;
   if (!r.allowedBecause) {
-    return `Não envio para ${r.label} (+${r.phone}): não escreveu ao WhatsApp da Villa nos últimos ${WA_REPLY_WINDOW_DAYS} dias nem é hóspede com estadia nos próximos ${GUEST_WINDOW_DAYS} dias. Mandar mensagens a quem não iniciou conversa aumenta o risco de o WhatsApp bloquear o número da Villa (a ligação é não oficial). Pede ao hóspede que escreva primeiro para o 965 671 411, ou envia tu do teu telemóvel.`;
+    return `Não envio para ${r.label} (+${r.phone}): não escreveu ao WhatsApp da Villa nos últimos ${WA_REPLY_WINDOW_DAYS} dias nem é hóspede com estadia nos próximos ${GUEST_WINDOW_DAYS} dias. Mandar mensagens a quem não iniciou conversa aumenta o risco de o WhatsApp bloquear o número da Villa (a ligação é não oficial). Se for um hóspede com reserva confirmada, grava primeiro o telefone na ficha (definir_codigo_porta com telefone) — a partir daí pode receber mensagens e o guia (enviar_guia). Senão, pede-lhe que escreva primeiro para o 965 671 411, ou envia tu do teu telemóvel.`;
   }
 
   if ((await sentToday(supabase)) >= WA_DAILY_LIMIT) {
