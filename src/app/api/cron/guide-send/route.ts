@@ -2,8 +2,8 @@
 // Villa's WhatsApp, in their language, with the link and the door code
 // (ticket #5, Bruno's rules of 5 Dec 2026):
 // - 2 days before arrival at 18:00 Lisbon;
-// - a booking made after that moment goes as soon as the house is ready
-//   (no cleaning still to do before the arrival);
+// - a booking made after that moment goes as soon as the house is ready:
+//   cleaning marked done, or Leonor's "casa limpa" (cleaner_signals);
 // - only paid (site) / confirmed (channels) bookings, with a phone, a
 //   language someone chose and a real door code (from the lock, or typed by
 //   hand — never the general placeholder). Missing any of that → one alert to
@@ -77,6 +77,13 @@ export async function GET(request: Request) {
     .is('linked_to_external_ref', null)
     .gte('cleaning_date', addDays(today, -1))
     .lte('cleaning_date', addDays(today, DAYS_BEFORE));
+  // Leonor's "casa limpa" on Bruno's personal WhatsApp, as a bare time
+  // (Mac mini, scripts/mac-mini/leonor.mjs → migration 043).
+  const { data: signals } = await supabase
+    .from('cleaner_signals')
+    .select('at')
+    .gte('at', new Date(now - 3 * 86400000).toISOString());
+  const cleanedOn = (date: string) => (signals || []).some((x) => Date.parse(x.at) >= lisbonMs(date, 10));
 
   for (const b of (rows || []) as Row[]) {
     const sendAt = lisbonMs(addDays(b.checkin_date, -DAYS_BEFORE), SEND_HOUR);
@@ -96,7 +103,9 @@ export async function GET(request: Request) {
     // Booked after the send time (often the same day): only once the house
     // is ready — no cleaning still to do up to the arrival.
     const late = Date.parse(b.created_at) > sendAt;
-    if (late && (openCleanings || []).some((c) => c.cleaning_date <= b.checkin_date)) missing.push('casa por limpar (marca a limpeza feita no admin e o guia sai na hora seguinte)');
+    if (late && (openCleanings || []).some((c) => c.cleaning_date <= b.checkin_date && !cleanedOn(c.cleaning_date))) {
+      missing.push('sem aviso da Leonor de casa limpa (quando ela avisar, ou marcares a limpeza feita no admin, o guia sai na hora seguinte)');
+    }
 
     if (missing.length) {
       const reason = missing.join('; ');

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.villasolria.leonor</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/bruno/.nvm/versions/node/v24.14.0/bin/node</string>
+    <string>--no-warnings</string>
+    <string>/Users/bruno/villa-solria-whatsapp/leonor.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/bruno/villa-solria-whatsapp</string>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/Users/bruno/villa-solria-whatsapp/leonor.log</string>
+  <key>StandardErrorPath</key><string>/Users/bruno/villa-solria-whatsapp/leonor-err.log</string>
+</dict>
+</plist>
