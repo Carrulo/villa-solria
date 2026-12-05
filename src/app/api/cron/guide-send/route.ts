@@ -3,7 +3,8 @@
 // (ticket #5, Bruno's rules of 5 Dec 2026):
 // - 2 days before arrival at 18:00 Lisbon;
 // - a booking made after that moment goes as soon as the house is ready:
-//   cleaning marked done, or Leonor's "casa limpa" (cleaner_signals);
+//   cleaning marked done, Leonor's "casa limpa" (cleaner_signals), or 16:00
+//   on the cleaning day — Bruno counts it clean by then, and says so if not;
 // - only paid (site) / confirmed (channels) bookings, with a phone, a
 //   language someone chose and a real door code (from the lock, or typed by
 //   hand — never the general placeholder). Missing any of that → one alert to
@@ -83,7 +84,10 @@ export async function GET(request: Request) {
     .from('cleaner_signals')
     .select('at')
     .gte('at', new Date(now - 3 * 86400000).toISOString());
-  const cleanedOn = (date: string) => (signals || []).some((x) => Date.parse(x.at) >= lisbonMs(date, 10));
+  // Bruno's rule (5 Dec): the house is always clean by 16:00 on the cleaning
+  // day; if not, he says so and blocks the dates. Leonor's message or the
+  // cleaning marked done only make it earlier.
+  const cleanedOn = (date: string) => now >= lisbonMs(date, 16) || (signals || []).some((x) => Date.parse(x.at) >= lisbonMs(date, 10));
 
   for (const b of (rows || []) as Row[]) {
     const sendAt = lisbonMs(addDays(b.checkin_date, -DAYS_BEFORE), SEND_HOUR);
@@ -104,7 +108,8 @@ export async function GET(request: Request) {
     // is ready — no cleaning still to do up to the arrival.
     const late = Date.parse(b.created_at) > sendAt;
     if (late && (openCleanings || []).some((c) => c.cleaning_date <= b.checkin_date && !cleanedOn(c.cleaning_date))) {
-      missing.push('sem aviso da Leonor de casa limpa (quando ela avisar, ou marcares a limpeza feita no admin, o guia sai na hora seguinte)');
+      plan.push(`⏳ ${who}: à espera das 16h (ou do aviso da Leonor) para a casa estar limpa`);
+      continue;
     }
 
     if (missing.length) {
