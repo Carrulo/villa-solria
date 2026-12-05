@@ -3346,6 +3346,8 @@ function ShareGuideModal({
   const [pin, setPin] = useState('');
   const [pinSaved, setPinSaved] = useState(false);
   const [savingPin, setSavingPin] = useState(false);
+  const [phone, setPhone] = useState(data.guest_phone || '');
+  const [phoneStatus, setPhoneStatus] = useState('');
 
   // Hydrate the PIN field from the booking row when the modal opens.
   useEffect(() => {
@@ -3353,12 +3355,13 @@ function ShareGuideModal({
     (async () => {
       const { data: row } = await supabase
         .from('bookings')
-        .select('door_code')
+        .select('door_code, guest_phone')
         .eq('id', data.booking_id)
         .maybeSingle();
       if (alive && row && typeof row.door_code === 'string') {
         setPin(row.door_code);
       }
+      if (alive && row && typeof row.guest_phone === 'string') setPhone(row.guest_phone);
     })();
     return () => {
       alive = false;
@@ -3377,6 +3380,38 @@ function ShareGuideModal({
     setTimeout(() => setPinSaved(false), 1500);
   }
 
+  // Saving the phone also asks for the TTLock code right away (last 4
+  // digits, /api/cron/door-codes) instead of waiting for the hourly run.
+  async function savePhone() {
+    let d = phone.replace(/[^0-9]/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.length === 9 && /^[29]/.test(d)) d = `351${d}`;
+    if (d.length < 8) {
+      setPhoneStatus('Número inválido — com indicativo (ex.: +34 …)');
+      return;
+    }
+    setPhoneStatus('A gravar…');
+    const { error } = await supabase.from('bookings').update({ guest_phone: `+${d}` }).eq('id', data.booking_id);
+    if (error) {
+      setPhoneStatus(`Erro: ${error.message}`);
+      return;
+    }
+    setPhone(`+${d}`);
+    setPhoneStatus('Gravado. A pedir o código à fechadura…');
+    try {
+      await adminFetch('/api/cron/door-codes');
+      const { data: row } = await supabase.from('bookings').select('door_code, ttlock_pwd_id').eq('id', data.booking_id).maybeSingle();
+      if (row?.ttlock_pwd_id && row.door_code) {
+        setPin(row.door_code);
+        setPhoneStatus(`Gravado. Código ${row.door_code} criado na fechadura (16h da entrada → 11h da saída).`);
+      } else {
+        setPhoneStatus('Gravado. O código cria-se sozinho 7 dias antes da entrada (ou fica o PIN escrito à mão).');
+      }
+    } catch {
+      setPhoneStatus('Gravado. O código cria-se na próxima hora.');
+    }
+  }
+
   if (!data.guide_token) return null;
 
   const lang = (GUIDE_LANGS as readonly string[]).includes(data.language) ? data.language : 'pt';
@@ -3392,7 +3427,7 @@ function ShareGuideModal({
     doorCode: pin,
   });
 
-  const phoneClean = (data.guest_phone || '').replace(/[^0-9]/g, '');
+  const phoneClean = (phone || '').replace(/[^0-9]/g, '');
   // Use api.whatsapp.com/send (WhatsApp's official deeplink endpoint)
   // instead of wa.me — the latter redirects via web.whatsapp.com which on
   // desktop Chrome occasionally double-encodes UTF-8 and mangles emojis
@@ -3457,6 +3492,26 @@ function ShareGuideModal({
               </a>
             </div>
           </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block text-[10px] uppercase tracking-wider text-gray-500">Telefone WhatsApp do hóspede</label>
+          <div className="flex gap-2">
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+34 600 000 000"
+              className="flex-1 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-sm font-mono"
+            />
+            <button
+              onClick={savePhone}
+              className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium whitespace-nowrap"
+            >
+              Guardar telefone
+            </button>
+          </div>
+          {phoneStatus && <p className="text-[11px] text-gray-400">{phoneStatus}</p>}
         </div>
 
         <div className="space-y-1.5">

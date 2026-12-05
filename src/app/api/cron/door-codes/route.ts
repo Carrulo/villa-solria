@@ -11,6 +11,7 @@ import { createServerClient } from '@/lib/supabase-server';
 import { sendTelegramNotification } from '@/lib/telegram';
 import { lisbonToday } from '@/lib/cleaning-schedule';
 import { normalisePhone } from '@/lib/mcp/villa-tools';
+import { requireAdmin } from '@/lib/admin-auth';
 import { createManualBooking } from '@/lib/manual-booking';
 import { lisbonMs, ttlockAddPasscode, ttlockConfigured, ttlockDeletePasscode, ttlockVillaLockId } from '@/lib/ttlock';
 
@@ -29,9 +30,11 @@ function addDays(d: string, n: number): string {
 }
 
 export async function GET(request: Request) {
+  // pg_cron (CRON_SECRET) or the admin's "Guardar telefone" (session).
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    const denied = await requireAdmin(request);
+    if (denied) return denied;
   }
   if (!ttlockConfigured()) return NextResponse.json({ ok: false, error: 'TTLock não configurada' }, { status: 500 });
   const params = new URL(request.url).searchParams;
