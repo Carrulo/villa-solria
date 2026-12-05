@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     // Whole message to Bruno (Telegram also copies to his WhatsApp).
     const text = message.length > 3000 ? `${message.slice(0, 3000)}…` : message;
     await sendTelegramNotification(
-      `📩 Nova mensagem de contacto${row ? ` (n.º ${row.id})` : ''}\n\n👤 ${name}\n📧 ${email}${phone ? `\n📞 ${phone}` : ''}\n\n${text}\n\nResponder: diz ao assistente "responde ao contacto ${row?.id ?? name}".`
+      `📩 Nova mensagem de contacto${row ? '' : ' (não ficou gravada!)'}\n\n👤 ${name}\n📧 ${email}${phone ? `\n📞 ${phone}` : ''}\n\n${text}\n\nResponder: diz ao assistente "responde ao contacto de ${name}".`
     ).catch(() => {});
 
     try {
