@@ -529,7 +529,23 @@ export async function toolDefinirCodigoPorta(
     const { error } = await supabase.from('bookings').update(patch).eq('id', b.id);
     if (error) return `Não consegui gravar: ${error.message}`;
     await audit(`Guia de ${b.guest_name} (${b.checkin_date}) preparado: ${Object.keys(patch).join(', ')}`);
-    return `Feito: gravado na reserva de ${b.guest_name}. O guia está pronto; queres que o envie (WhatsApp da Villa) ou que te dê a mensagem para enviares do teu?`;
+    let codeNote = '';
+    if (phone && !codigo) {
+      // The door code comes from the phone (/api/cron/door-codes): ask now
+      // instead of waiting for the hourly run.
+      try {
+        if (process.env.CRON_SECRET) {
+          await fetch(`${SITE}/api/cron/door-codes`, { headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }, cache: 'no-store' });
+        }
+        const { data: row } = await supabase.from('bookings').select('door_code, ttlock_pwd_id').eq('id', b.id).maybeSingle();
+        codeNote = row?.ttlock_pwd_id
+          ? ` Código da porta criado na fechadura: ${String(row.door_code).split('').join(' ')} (16h da entrada às 11h da saída).`
+          : ' O código da porta cria-se sozinho na fechadura 7 dias antes da entrada.';
+      } catch {
+        codeNote = ' O código da porta cria-se na próxima hora.';
+      }
+    }
+    return `Feito: gravado na reserva de ${b.guest_name}.${codeNote} Queres que envie o guia (WhatsApp da Villa) ou que te dê a mensagem para enviares do teu?`;
   }
 
   // Channel stay with no booking row: create it, the way the admin's
