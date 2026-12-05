@@ -11,6 +11,7 @@ import { createServerClient } from '@/lib/supabase-server';
 import { sendTelegramNotification } from '@/lib/telegram';
 import { lisbonToday } from '@/lib/cleaning-schedule';
 import { normalisePhone } from '@/lib/mcp/villa-tools';
+import { createManualBooking } from '@/lib/manual-booking';
 import { lisbonMs, ttlockAddPasscode, ttlockConfigured, ttlockDeletePasscode, ttlockVillaLockId } from '@/lib/ttlock';
 
 export const dynamic = 'force-dynamic';
@@ -71,7 +72,62 @@ export async function GET(request: Request) {
     }
   }
 
-  // 2. Arrivals in the next LEAD_DAYS days without a code.
+  // 2. Channel stays that exist only in the iCal feed but whose booking email
+  //    gave a phone (VRBO does; Airbnb and Booking don't): make the booking
+  //    row, like the admin's "Reserva importada do calendário", so the stay
+  //    gets a guide and, below, a door code.
+  const { data: phones } = await supabase
+    .from('channel_reservations')
+    .select('source, channel_ref, checkin, checkout, guest_name, num_guests, guest_phone')
+    .eq('status', 'confirmed')
+    .not('guest_phone', 'is', null)
+    .gte('checkin', today)
+    .lte('checkin', addDays(today, LEAD_DAYS));
+  for (const r of phones || []) {
+    const { data: t } = await supabase
+      .from('cleaning_tasks')
+      .select('external_source, external_ref, checkin_date, stay_checkout_date, cleaning_date, guest_name, num_guests')
+      .eq('external_source', `${r.source}_ical`)
+      .eq('checkin_date', r.checkin)
+      .is('booking_id', null)
+      .is('linked_to_booking_id', null)
+      .is('linked_to_external_ref', null)
+      .limit(1);
+    const task = t?.[0];
+    if (!task || !r.guest_name) continue;
+    log.push(`${r.source} ${r.checkin}: criar ficha com o telefone do email`);
+    if (dry) continue;
+    const res = await createManualBooking(supabase, {
+      guest_name: r.guest_name,
+      guest_phone: r.guest_phone,
+      checkin_date: task.checkin_date,
+      checkout_date: task.stay_checkout_date || task.cleaning_date || r.checkout,
+      num_guests: r.num_guests || task.num_guests || 1,
+      total_price: 0,
+      door_code: null,
+      link_external: { external_source: task.external_source, external_ref: task.external_ref },
+      notes: `Ficha criada automaticamente (${r.source} ${r.channel_ref}) para o código da porta`,
+    });
+    if (res.status !== 200) log.push(`  erro: ${String(res.body.error || res.status)}`);
+  }
+
+  // Bookings without a phone whose channel email has one: copy it over.
+  const { data: noPhone } = await supabase
+    .from('bookings')
+    .select('id, source, channel_ref, checkin_date')
+    .eq('status', 'confirmed')
+    .is('guest_phone', null)
+    .in('source', ['vrbo', 'airbnb', 'booking'])
+    .gte('checkin_date', today)
+    .lte('checkin_date', addDays(today, LEAD_DAYS));
+  for (const b of noPhone || []) {
+    const r = (phones || []).find((p) => p.source === b.source && (p.channel_ref === b.channel_ref || p.checkin === b.checkin_date));
+    if (!r) continue;
+    log.push(`${b.source} ${b.checkin_date}: telefone do email copiado para a ficha`);
+    if (!dry) await supabase.from('bookings').update({ guest_phone: r.guest_phone }).eq('id', b.id);
+  }
+
+  // 3. Arrivals in the next LEAD_DAYS days without a code.
   const { data: arriving } = await supabase
     .from('bookings')
     .select('id, reference, guest_name, guest_phone, checkin_date, checkout_date, door_code, ttlock_pwd_id, door_code_alerted_at')

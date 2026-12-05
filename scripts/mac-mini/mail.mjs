@@ -81,20 +81,28 @@ async function bodyText(token, id) {
   const full = await graph(token, `/me/messages/${id}?$select=body`, true);
   return (full.body?.content || "").replace(/\r/g, "").replace(/\n\s*\n/g, "\n");
 }
+// "491638521782" / "+49 163 852…": digits only, with country code. Too short = none.
+function phoneOf(raw) {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  return d.length >= 8 ? `+${d}` : null;
+}
+
 async function upsert(db, r, at) {
   await db.query(
-    `insert into channel_reservations (source, channel_ref, checkin, checkout, guest_name, num_guests, status, last_subject, updated_at)
-     values ($1, $2, $3, $4, $5, $6, coalesce($7, 'confirmed'), $8, $9)
+    `insert into channel_reservations (source, channel_ref, checkin, checkout, guest_name, num_guests, status, last_subject, updated_at, guest_phone)
+     values ($1, $2, $3, $4, $5, $6, coalesce($7, 'confirmed'), $8, $9, $10)
      on conflict (source, channel_ref) do update set
        checkin    = coalesce(excluded.checkin, channel_reservations.checkin),
        checkout   = coalesce(excluded.checkout, channel_reservations.checkout),
        guest_name = coalesce(excluded.guest_name, channel_reservations.guest_name),
        num_guests = coalesce(excluded.num_guests, channel_reservations.num_guests),
+       guest_phone = coalesce(excluded.guest_phone, channel_reservations.guest_phone),
        status     = case when $7 is not null and channel_reservations.updated_at <= excluded.updated_at
                          then excluded.status else channel_reservations.status end,
        last_subject = coalesce(excluded.last_subject, channel_reservations.last_subject),
        updated_at = greatest(channel_reservations.updated_at, excluded.updated_at)`,
-    [r.source, r.ref, r.checkin, r.checkout || null, r.name || null, r.guests ?? null, r.status || null, r.subject ? r.subject.slice(0, 200) : null, at]
+    [r.source, r.ref, r.checkin, r.checkout || null, r.name || null, r.guests ?? null, r.status || null, r.subject ? r.subject.slice(0, 200) : null, at, r.phone || null]
   );
 }
 
@@ -185,7 +193,7 @@ async function main() {
             const [, name, d1, m1, y1, d2, m2, y2] = conf;
             const yIn = y1 || (Number(m1) > Number(m2) ? Number(y2) - 1 : y2);
             const iso = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-            await upsert(db, { source: "vrbo", ref, checkin: iso(yIn, m1, d1), checkout: iso(y2, m2, d2), name: name.trim(), guests: headCount(field(body, "Hóspedes")), status: cancelled ? "cancelled" : "confirmed", subject }, msg.receivedDateTime);
+            await upsert(db, { source: "vrbo", ref, checkin: iso(yIn, m1, d1), checkout: iso(y2, m2, d2), name: name.trim(), guests: headCount(field(body, "Hóspedes")), phone: phoneOf(field(body, "Telefone do viajante")), status: cancelled ? "cancelled" : "confirmed", subject }, msg.receivedDateTime);
           } else {
             // No cancellation seen yet to learn the format from: record it if
             // we already know the reservation, otherwise ask the owner.
