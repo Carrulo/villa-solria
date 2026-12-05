@@ -728,5 +728,7 @@ export async function toolEnviarEmail(
   const sent = await sendVillaEmail(supabase, { to: para, subject: assunto, text: texto, inReplyTo: canonical.responder_a || undefined });
   if (!sent.ok) return `O email não saiu: ${sent.error}`;
   await audit(`Enviou email a ${para}: ${assunto}`);
+  // An answer to a site contact (ticket #7): mark it replied.
+  await supabase.from('contact_messages').update({ replied_at: new Date().toISOString(), status: 'replied' }).eq('email', para.toLowerCase()).is('replied_at', null);
   return `Feito: email enviado para ${para}${cfg.ownerCopy ? '; tens uma cópia no teu email' : ''}.`;
 }
