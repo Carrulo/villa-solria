@@ -3583,6 +3583,10 @@ function ShareGuideModal({
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
+            // Shared by hand: the automatic guide (/api/cron/guide-send) won't resend.
+            onClick={() => {
+              void supabase.from('bookings').update({ guide_sent_at: new Date().toISOString() }).eq('id', data.booking_id);
+            }}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
           >
             WhatsApp

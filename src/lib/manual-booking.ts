@@ -230,6 +230,9 @@ export async function createManualBooking(
       language: ['pt', 'en', 'es', 'de', 'fr'].includes((body.language || '').toLowerCase())
         ? (body.language || '').toLowerCase()
         : 'pt',
+      // Chosen by a person (admin form, assistant) — the automatic guide
+      // waits for this; ficha created by a cron without one → asks Bruno.
+      language_set: ['pt', 'en', 'es', 'de', 'fr'].includes((body.language || '').toLowerCase()),
       message: messageBlob || null,
       reference,
       door_code: doorSnapshot,

@@ -522,10 +522,13 @@ export async function toolDefinirCodigoPorta(
     }
     const bad = await checkConfirmation(supabase, 'definir_codigo_porta', canonical, args.confirmacao);
     if (bad) return bad;
-    const patch: Record<string, string> = {};
+    const patch: Record<string, string | boolean> = {};
     if (codigo) patch.door_code = codigo;
     if (phone) patch.guest_phone = `+${phone}`;
-    if (lingua) patch.language = lingua;
+    if (lingua) {
+      patch.language = lingua;
+      patch.language_set = true; // the automatic guide (/api/cron/guide-send) waits for this
+    }
     const { error } = await supabase.from('bookings').update(patch).eq('id', b.id);
     if (error) return `Não consegui gravar: ${error.message}`;
     await audit(`Guia de ${b.guest_name} (${b.checkin_date}) preparado: ${Object.keys(patch).join(', ')}`);
@@ -627,10 +630,14 @@ export async function toolEnviarGuia(
     .from('whatsapp_outbox')
     .insert({ to_phone: phone, body: message, copy_owner_label: b.guest_name });
   if (error) return `Não consegui pôr a mensagem na fila: ${error.message}`;
-  const patch: Record<string, string> = {};
+  // guide_sent_at: the automatic guide (/api/cron/guide-send) won't resend.
+  const patch: Record<string, string | boolean> = { guide_sent_at: new Date().toISOString() };
   if (args.telefone && normalisePhone(b.guest_phone || '') !== phone) patch.guest_phone = `+${phone}`;
-  if (lingua && lingua !== b.language) patch.language = lingua;
-  if (Object.keys(patch).length) await supabase.from('bookings').update(patch).eq('id', b.id);
+  if (lingua) {
+    patch.language = lingua;
+    patch.language_set = true;
+  }
+  await supabase.from('bookings').update(patch).eq('id', b.id);
   await audit(`Enviou o guia a ${b.guest_name} (+${phone}, ${lang})${b.door_code ? ' com código da porta' : ''}`);
   return `Feito: o guia para ${b.guest_name} foi para a fila e sai do WhatsApp da Villa nos próximos segundos. Recebes uma cópia no teu WhatsApp quando sair (ou um aviso se falhar).`;
 }
