@@ -33,7 +33,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   if (!ttlockConfigured()) return NextResponse.json({ ok: false, error: 'TTLock não configurada' }, { status: 500 });
-  const dry = new URL(request.url).searchParams.get('dry') === '1';
+  const params = new URL(request.url).searchParams;
+  const dry = params.get('dry') === '1';
+  // ?selftest=1: add a code on the lock for a night in 2030 and delete it
+  // straight away — proves add/delete through the gateway without touching
+  // any booking.
+  if (params.get('selftest') === '1') {
+    const lock = await ttlockVillaLockId();
+    try {
+      const id = await ttlockAddPasscode(lock, '9137', 'TESTE Villa (apagar)', lisbonMs('2030-01-01', 16), lisbonMs('2030-01-02', 11));
+      await ttlockDeletePasscode(lock, id);
+      return NextResponse.json({ ok: true, selftest: 'criado e apagado', keyboardPwdId: id });
+    } catch (e) {
+      return NextResponse.json({ ok: false, selftest: e instanceof Error ? e.message : String(e) }, { status: 502 });
+    }
+  }
   const supabase = createServerClient();
   const today = lisbonToday();
   const log: string[] = [];
