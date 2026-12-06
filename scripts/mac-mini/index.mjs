@@ -11,6 +11,11 @@
 // receives into public.whatsapp_messages (migration 035), so the voice
 // assistant (/api/mcp) can read conversations. The role can only INSERT
 // there. Groups, broadcasts, status updates and channels are skipped.
+//
+// Since 2026-12-06 (OS tickets #34/#35): attachments received live are kept
+// in anexos/ (anexos.mjs) and opened on request (whatsapp_requests); a queued
+// message can carry one file from bruno@kontrolsat.com's Drive (drive.mjs,
+// read-only token of its own in .drive-token.json — `node drive-ligar.mjs`).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +25,7 @@ import QRCode from 'qrcode';
 import makeWASocket, {
   Browsers,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   isJidBroadcast,
@@ -29,6 +35,8 @@ import makeWASocket, {
   normalizeMessageContent,
   useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
+import * as A from './anexos.mjs';
+import * as D from './drive.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 for (const line of fs.readFileSync(path.join(dir, '.env'), 'utf8').split('\n')) {
@@ -74,8 +82,9 @@ async function connect() {
       );
     }
   });
-  sock.ev.on('messages.upsert', ({ messages }) => {
-    for (const m of messages) logMessage(m).catch((e) => log('log error', e.message));
+  sock.ev.on('messages.upsert', ({ messages, type }) => {
+    // Attachments only from what arrives live (never history replay), OS #34.
+    for (const m of messages) incoming(m, type === 'notify').catch((e) => log('log error', e.message));
   });
   sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr) {
@@ -157,12 +166,38 @@ function describe(message) {
   return { kind: 'other', body: `[${Object.keys(c)[0] || 'mensagem'}]` };
 }
 
-async function logMessage(m) {
+/** OS #34: keep a received attachment (live, one-to-one, allowed type, ≤ 16 MB). Never throws. */
+async function keepAttachment(m) {
+  try {
+    const jid = m.key?.remoteJid;
+    if (!jid || m.key.fromMe || !m.key.id || !m.message) return null;
+    if (isJidGroup(jid) || isJidBroadcast(jid) || isJidStatusBroadcast(jid) || jid.endsWith('@newsletter')) return null;
+    const c = normalizeMessageContent(m.message);
+    const media = c?.imageMessage || c?.documentMessage || c?.documentWithCaptionMessage?.message?.documentMessage || c?.audioMessage;
+    if (!media || !A.tipoDe(media.mimetype) || Number(media.fileLength || 0) > A.MAX_ANEXO) return null;
+    const bytes = await downloadMediaMessage(m, 'buffer', {}, { logger: pino({ level: 'warn' }), reuploadRequest: sock.updateMediaMessage });
+    const r = await A.guardar(db, dir, { jid, waId: m.key.id, phone: await phoneOf(m.key), mime: media.mimetype, nome: media.fileName || null, bytes });
+    if (r) log('attachment kept', r.id, r.kind);
+    return r;
+  } catch (e) {
+    log('attachment error', e?.message);
+    return null;
+  }
+}
+
+async function incoming(m, live) {
+  const att = live ? await keepAttachment(m) : null;
+  await logMessage(m, att);
+}
+
+async function logMessage(m, att = null) {
   const jid = m.key?.remoteJid;
   if (!jid || !m.key.id || !m.message) return;
   if (isJidGroup(jid) || isJidBroadcast(jid) || isJidStatusBroadcast(jid) || jid.endsWith('@newsletter')) return;
   const d = describe(m.message);
   if (!d) return;
+  // The number the assistant uses with whatsapp_ler_anexo.
+  if (att) d.body = d.body.replace(/^(\[[^\]]*\])/, `$1 (anexo n.º ${att.id})`);
   const ts = Number(m.messageTimestamp) || Math.floor(Date.now() / 1000);
   // No conflict target: the role can INSERT but not SELECT, and naming the
   // arbiter columns would need SELECT on them.
@@ -204,7 +239,19 @@ async function commands() {
   }
 }
 
+let draining = false;
 async function drain() {
+  // A Drive file can take longer than POLL_MS; never let two runs claim the same row.
+  if (draining) return;
+  draining = true;
+  try {
+    await drainOnce();
+  } finally {
+    draining = false;
+  }
+}
+
+async function drainOnce() {
   await heartbeat().catch((e) => log('heartbeat error', e.message));
   await commands().catch((e) => log('command error', e.message));
   if (!connected) return;
@@ -225,19 +272,35 @@ async function drain() {
   const { rows } = await db.query(
     `update whatsapp_outbox set attempts = attempts + 1
        where id in (select id from whatsapp_outbox where status = 'pending' order by created_at limit 10 for update skip locked)
-     returning id, to_phone, body, attempts`
+     returning id, to_phone, body, attempts, drive_id, drive_name, drive_size, drive_md5`
   );
   for (const row of rows) {
     const jid = `${row.to_phone.replace(/\D/g, '')}@s.whatsapp.net`;
     try {
-      const sent = await sock.sendMessage(jid, { text: row.body });
+      let content = { text: row.body };
+      if (row.drive_id) {
+        // OS #35: bytes straight from the Drive; size and md5 must be the ones
+        // Bruno saw in step 1, else the row fails (no retry).
+        const f = await D.descarregar(row.drive_id, { tamanho: row.drive_size, md5: row.drive_md5 }).catch((e) => {
+          throw Object.assign(new Error(`Drive: ${e.message}`), { final: true });
+        });
+        const caption = row.body ? { caption: row.body } : {};
+        content = f.mime.startsWith('image/')
+          ? { image: f.bytes, mimetype: f.mime, ...caption }
+          : { document: f.bytes, mimetype: f.mime, fileName: f.nome, ...caption };
+      }
+      const sent = await sock.sendMessage(jid, content).catch((e) => {
+        // A file may have gone out even if this threw: never send it twice.
+        if (row.drive_id) e.final = true;
+        throw e;
+      });
       await db.query(`update whatsapp_outbox set status = 'sent', sent_at = now(), error = null, wa_msg_id = $2 where id = $1`, [
         row.id,
         sent?.key?.id || null,
       ]);
       log('sent', row.id, jid);
     } catch (err) {
-      const failed = row.attempts >= MAX_ATTEMPTS;
+      const failed = row.attempts >= MAX_ATTEMPTS || err?.final;
       await db.query(`update whatsapp_outbox set status = $2, error = $3 where id = $1`, [
         row.id,
         failed ? 'failed' : 'pending',
@@ -249,5 +312,38 @@ async function drain() {
   }
 }
 
+// OS #34/#35: answers for the assistant (open an attachment, find a Drive
+// file), in their own loop so a slow PDF never delays sending or the heartbeat.
+let answering = false;
+async function answer() {
+  if (answering) return;
+  answering = true;
+  try {
+    const { rows } = await db.query(
+      `select id, kind, arg from whatsapp_requests where status = 'pending' and created_at > now() - interval '2 minutes' order by id limit 3`
+    );
+    for (const r of rows) {
+      let status = 'done';
+      let result;
+      try {
+        if (r.kind === 'open_attachment') result = { content: await A.abrir(dir, JSON.parse(r.arg)) };
+        else if (r.kind === 'drive_lookup') {
+          const m = await D.resolver(r.arg);
+          result = { id: m.id, name: m.name, mime: m.mimeType, size: Number(m.size), md5: m.md5Checksum, modified: m.modifiedTime };
+        } else throw new Error('pedido desconhecido');
+      } catch (e) {
+        status = 'error';
+        result = { error: e instanceof D.DriveErro ? e.message : `Não consegui (${String(e?.message || e).slice(0, 200)}).` };
+      }
+      await db.query(`update whatsapp_requests set status = $2, result = $3, done_at = now() where id = $1`, [r.id, status, result]);
+      log('answered', r.id, r.kind, status);
+    }
+  } finally {
+    answering = false;
+  }
+}
+
 await connect();
 setInterval(() => drain().catch((e) => log('drain error', e.message)), POLL_MS);
+setInterval(() => answer().catch((e) => log('answer error', e.message)), 2_000);
+setInterval(() => { try { A.limpar(dir, 90); } catch (e) { log('cleanup error', e.message); } }, 6 * 3600_000);

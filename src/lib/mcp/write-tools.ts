@@ -24,7 +24,7 @@ import { buildGuideMessage } from '@/lib/guide-message';
 import { guideUrl } from '@/lib/guide-url';
 import { displayGuestName } from '@/lib/cleaning-message';
 import { addDays, isIsoDate, normalisePhone, spokenDate } from '@/lib/mcp/villa-tools';
-import { OUTBOX_COLS, outboxState, sendOutcome, whatsappStatus, type OutboxRow } from '@/lib/whatsapp-status';
+import { OUTBOX_COLS, askMacMini, outboxState, sendOutcome, whatsappStatus, type OutboxRow } from '@/lib/whatsapp-status';
 
 const CONFIRM_TTL = 10 * 60;
 
@@ -188,12 +188,22 @@ async function resolveRecipient(supabase: SupabaseClient, contacto: string): Pro
   return { phone, label, allowedBecause, kind };
 }
 
+interface DriveFile {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  md5: string;
+}
+const kb = (n: number) => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
 export async function toolWhatsappEnviar(
   supabase: SupabaseClient,
-  args: { contacto: string; texto: string; confirmacao?: string }
+  args: { contacto: string; texto?: string; anexo_drive?: string; confirmacao?: string }
 ): Promise<string> {
   const texto = (args.texto || '').trim();
-  if (!texto) return 'Falta o texto da mensagem.';
+  const anexo = (args.anexo_drive || '').trim();
+  if (!texto && !anexo) return 'Falta o texto da mensagem.';
   if (texto.length > 2000) return 'Mensagem demasiado longa (máximo 2000 caracteres).';
 
   const r = await resolveRecipient(supabase, args.contacto || '');
@@ -206,11 +216,23 @@ export async function toolWhatsappEnviar(
     return `Já enviei ${WA_DAILY_LIMIT} mensagens hoje pelo assistente; é o limite diário, para proteger o número da Villa.`;
   }
 
-  const canonical = { contacto: r.phone, texto };
+  // OS #35: one file from bruno@kontrolsat.com's Drive, found by the Mac mini
+  // (read-only). The code is bound to its id, size and md5, so a file that
+  // changes between the two steps needs a new "sim"; the Mac mini checks
+  // them again before sending.
+  let file: DriveFile | null = null;
+  if (anexo) {
+    const found = await askMacMini<DriveFile>(supabase, 'drive_lookup', anexo, 25_000);
+    if (!found.ok) return `Não anexo nada: ${found.error}`;
+    file = found.result;
+  }
+  const canonical: Record<string, unknown> = { contacto: r.phone, texto };
+  if (file) canonical.drive = { id: file.id, size: file.size, md5: file.md5 };
   if (!args.confirmacao) {
     const st = await whatsappStatus(supabase);
     const warn = st.up ? '' : `\n⚠️ ${st.text} A mensagem ficaria em fila; se for urgente, é melhor o Bruno enviar do pessoal.`;
-    return `Vou enviar do WhatsApp da Villa para ${r.label} (+${r.phone}; ${r.allowedBecause}):\n«${texto}»${warn}${ASK(confirmationFor('whatsapp_enviar', canonical))}`;
+    const att = file ? `\nAnexo (da Drive bruno@kontrolsat.com): «${file.name}» — ${kb(file.size)}, ${file.mime}` : '';
+    return `Vou enviar do WhatsApp da Villa para ${r.label} (+${r.phone}; ${r.allowedBecause}):\n«${texto || '(sem texto)'}»${att}${warn}${ASK(confirmationFor('whatsapp_enviar', canonical))}`;
   }
   const bad = await checkConfirmation(supabase, 'whatsapp_enviar', canonical, args.confirmacao);
   if (bad) return bad;
@@ -221,11 +243,16 @@ export async function toolWhatsappEnviar(
   const isGuest = r.kind === 'guest';
   const { data: q, error } = await supabase
     .from('whatsapp_outbox')
-    .insert({ to_phone: r.phone, body: texto, copy_owner_label: isGuest ? r.label : null })
+    .insert({
+      to_phone: r.phone,
+      body: texto,
+      copy_owner_label: isGuest ? r.label : null,
+      ...(file ? { drive_id: file.id, drive_name: file.name, drive_mime: file.mime, drive_size: file.size, drive_md5: file.md5 } : {}),
+    })
     .select('id')
     .single();
   if (error || !q) return `Não consegui pôr a mensagem na fila: ${error?.message || 'sem id'}`;
-  await audit(`Enviou WhatsApp a ${r.label} (+${r.phone}):\n${texto}`);
+  await audit(`Enviou WhatsApp a ${r.label} (+${r.phone}):\n${texto}${file ? `\n📎 ${file.name}` : ''}`);
   return sendOutcome(supabase, q.id, r.label, isGuest);
 }
 
@@ -763,7 +790,7 @@ export async function toolWhatsappEstado(supabase: SupabaseClient, args: { conta
   if (!rows.length) return `${st.text}\nSem mensagens${who} na fila do WhatsApp da Villa.`;
   const lines = rows.map((r) => {
     const preview = r.body.replace(/\s+/g, ' ').slice(0, 70);
-    return `n.º ${r.id} → ${r.copy_owner_label || '+' + r.to_phone}: ${outboxState(r)} — «${preview}${r.body.length > 70 ? '…' : ''}»`;
+    return `n.º ${r.id} → ${r.copy_owner_label || '+' + r.to_phone}: ${outboxState(r)} — «${preview}${r.body.length > 70 ? '…' : ''}»${r.drive_name ? ` 📎 ${r.drive_name}` : ''}`;
   });
   return `${st.text}\nÚltimas mensagens${who}:\n${lines.join('\n')}`;
 }
@@ -797,7 +824,7 @@ export async function toolWhatsappFila(
   const st = await whatsappStatus(supabase);
   const canonical = { numero: r.id };
   if (!args.confirmacao) {
-    return `Vou deixar sair agora a mensagem n.º ${r.id} para ${r.copy_owner_label || ''} (+${r.to_phone}), que estava retida desde ${r.created_at.slice(11, 16)} UTC:\n«${r.body}»${st.up ? '' : `\n⚠️ ${st.text}`}${ASK(confirmationFor('whatsapp_fila', canonical))}`;
+    return `Vou deixar sair agora a mensagem n.º ${r.id} para ${r.copy_owner_label || ''} (+${r.to_phone}), que estava retida desde ${r.created_at.slice(11, 16)} UTC:\n«${r.body}»${r.drive_name ? `\nAnexo: «${r.drive_name}»` : ''}${st.up ? '' : `\n⚠️ ${st.text}`}${ASK(confirmationFor('whatsapp_fila', canonical))}`;
   }
   const bad = await checkConfirmation(supabase, 'whatsapp_fila', canonical, args.confirmacao);
   if (bad) return bad;

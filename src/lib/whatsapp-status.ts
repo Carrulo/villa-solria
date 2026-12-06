@@ -51,9 +51,10 @@ export interface OutboxRow {
   read_at: string | null;
   copy_owner_label: string | null;
   body: string;
+  drive_name: string | null;
 }
 
-export const OUTBOX_COLS = 'id, to_phone, status, error, created_at, sent_at, delivered_at, read_at, copy_owner_label, body';
+export const OUTBOX_COLS = 'id, to_phone, status, error, created_at, sent_at, delivered_at, read_at, copy_owner_label, body, drive_name';
 
 export function outboxState(r: OutboxRow): string {
   switch (r.status) {
@@ -98,4 +99,34 @@ export async function sendOutcome(supabase: SupabaseClient, id: number, who: str
   return `AINDA NÃO SAIU (n.º ${id}, em fila). ${st.text} ${
     st.up ? 'Pode estar só atrasada; vê com whatsapp_estado daqui a um minuto.' : 'Sai sozinha quando ligar, se for nos próximos 10 min; depois fica retida.'
   } Se for urgente, dá o texto ao Bruno para enviar do WhatsApp pessoal, e cancela esta com whatsapp_fila para não sair mais tarde. O Bruno recebe aviso no Telegram se não sair em 2 min.`;
+}
+
+/**
+ * Ask the Mac mini something only it can answer (OS #34/#35, migration 048):
+ * open an attachment it keeps, or find a file in the Drive. It answers within
+ * a few seconds when it is on; the row is deleted once read.
+ */
+export async function askMacMini<T = Record<string, unknown>>(
+  supabase: SupabaseClient,
+  kind: 'open_attachment' | 'drive_lookup',
+  arg: string,
+  ms = 30_000
+): Promise<{ ok: true; result: T } | { ok: false; error: string }> {
+  const { data: req, error } = await supabase.from('whatsapp_requests').insert({ kind, arg }).select('id').single();
+  if (error || !req) return { ok: false, error: `Não consegui fazer o pedido ao Mac mini (${error?.message || 'sem id'}).` };
+  const until = Date.now() + ms;
+  try {
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 1_500));
+      const { data } = await supabase.from('whatsapp_requests').select('status, result').eq('id', req.id).maybeSingle();
+      if (data && data.status !== 'pending') {
+        const res = (data.result || {}) as Record<string, unknown>;
+        return data.status === 'done' ? { ok: true, result: res as T } : { ok: false, error: String(res.error || 'O Mac mini não conseguiu.') };
+      }
+    }
+    const st = await whatsappStatus(supabase);
+    return { ok: false, error: `O Mac mini não respondeu em ${Math.round(ms / 1000)} s. ${st.text}` };
+  } finally {
+    await supabase.from('whatsapp_requests').delete().eq('id', req.id);
+  }
 }
