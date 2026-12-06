@@ -811,3 +811,60 @@ export async function toolWhatsappFila(
   await audit(`Libertou a mensagem retida n.º ${r.id} para ${r.copy_owner_label || '+' + r.to_phone}`);
   return sendOutcome(supabase, r.id, r.copy_owner_label || `+${r.to_phone}`, Boolean(r.copy_owner_label));
 }
+
+// ---------------------------------------------------------------------------
+// whatsapp_ligar (Bruno, 6 Dec): bring the Villa's WhatsApp back from the
+// chat. religar restarts the service on the Mac mini; emparelhar drops the
+// session and returns the 8-letter code Bruno types on the 965 671 411
+// (Dispositivos ligados → Ligar com número de telefone). Command table:
+// migration 046, picked up by the Mac mini within ~10 s.
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function toolWhatsappLigar(
+  supabase: SupabaseClient,
+  args: { acao: 'religar' | 'emparelhar'; confirmacao?: string }
+): Promise<string> {
+  const before = await whatsappStatus(supabase);
+  const { data: s0 } = await supabase.from('whatsapp_status').select('heartbeat_at, state').eq('id', 1).maybeSingle();
+  if (!s0?.heartbeat_at || Date.now() - Date.parse(s0.heartbeat_at) > 2 * 60_000) {
+    return `${before.text} Daqui não consigo fazer nada: o Mac mini não responde. É preciso ligá-lo ou iniciar lá a sessão do Bruno.`;
+  }
+
+  if (args.acao === 'religar') {
+    const t0 = new Date().toISOString();
+    await supabase.from('whatsapp_status').update({ command: 'restart', command_at: t0 }).eq('id', 1);
+    await audit('Pediu para religar o WhatsApp da Villa no Mac mini');
+    // Service exits, launchd restarts it (≤30 s), it reconnects.
+    for (let i = 0; i < 25; i++) {
+      await sleep(2_000);
+      const { data: s } = await supabase.from('whatsapp_status').select('state, since, command').eq('id', 1).maybeSingle();
+      if (!s?.command && s?.state === 'connected' && s.since && s.since > t0) return 'Religado: o WhatsApp da Villa está ligado outra vez.';
+      if (!s?.command && s?.state === 'pairing') return 'O serviço reiniciou mas o WhatsApp pede emparelhamento. Usa whatsapp_ligar com acao emparelhar.';
+    }
+    const after = await whatsappStatus(supabase);
+    return `Pedi para religar, mas ao fim de 50 s ainda não confirmou. ${after.text} Vê de novo com whatsapp_estado daqui a um minuto.`;
+  }
+
+  // emparelhar: drops the current session — two steps.
+  if (s0.state === 'connected' && before.up) {
+    return 'O WhatsApp da Villa está ligado: não é preciso emparelhar (e fazê-lo desligava-o). Se as mensagens não saem, usa acao religar.';
+  }
+  if (!args.confirmacao) {
+    return `Vou apagar a sessão do WhatsApp da Villa no Mac mini e pedir um código de emparelhamento novo para o 965 671 411. Depois tens de o escrever no iPhone desse número em poucos minutos.${ASK(confirmationFor('whatsapp_ligar', { acao: 'emparelhar' }))}`;
+  }
+  const bad = await checkConfirmation(supabase, 'whatsapp_ligar', { acao: 'emparelhar' }, args.confirmacao);
+  if (bad) return bad;
+  const t0 = new Date().toISOString();
+  await supabase.from('whatsapp_status').update({ command: 'pair', command_at: t0, pair_code: null, pair_code_at: null }).eq('id', 1);
+  await audit('Pediu um código de emparelhamento para o WhatsApp da Villa');
+  for (let i = 0; i < 25; i++) {
+    await sleep(2_000);
+    const { data: s } = await supabase.from('whatsapp_status').select('pair_code, pair_code_at').eq('id', 1).maybeSingle();
+    if (s?.pair_code && s.pair_code_at && s.pair_code_at > t0) {
+      const code = s.pair_code.length === 8 ? `${s.pair_code.slice(0, 4)}-${s.pair_code.slice(4)}` : s.pair_code;
+      return `Código de emparelhamento: ${code} (letra a letra: ${s.pair_code.split('').join(' ')}).\nNo iPhone do 965 671 411: WhatsApp → Definições → Dispositivos ligados → Ligar um dispositivo → "Ligar com número de telefone" → escrever o código. Faz já: expira em poucos minutos (se expirar, o Mac mini gera outro; pede-o com whatsapp_estado ou repete esta acção). Depois confirma com whatsapp_estado.`;
+    }
+  }
+  return 'Pedi o código mas o Mac mini ainda não o devolveu ao fim de 50 s. Tenta whatsapp_ligar emparelhar outra vez daqui a um minuto.';
+}

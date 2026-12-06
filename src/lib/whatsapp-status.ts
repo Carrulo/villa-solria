@@ -24,7 +24,16 @@ export async function whatsappStatus(supabase: SupabaseClient): Promise<WaStatus
     };
   }
   if (s.state === 'connected') return { up: true, text: `WhatsApp da Villa ligado${s.since ? ` desde ${hm(s.since)}` : ''}.` };
-  if (s.state === 'pairing') return { up: false, text: 'WhatsApp da Villa DESLIGADO: o 965 671 411 saiu dos dispositivos ligados — é preciso emparelhar outra vez no Mac mini.' };
+  if (s.state === 'pairing') {
+    const { data: p } = await supabase.from('whatsapp_status').select('pair_code, pair_code_at').eq('id', 1).maybeSingle();
+    const fresh = p?.pair_code && p.pair_code_at && Date.now() - Date.parse(p.pair_code_at) < 3 * 60_000;
+    return {
+      up: false,
+      text: `WhatsApp da Villa à espera de emparelhamento (o 965 671 411 não está ligado ao Mac mini).${
+        fresh ? ` Código actual: ${p!.pair_code} — escrever no iPhone em Dispositivos ligados → Ligar com número de telefone.` : ' Usa whatsapp_ligar com acao emparelhar para ter um código.'
+      }`,
+    };
+  }
   return {
     up: false,
     text: `WhatsApp da Villa DESLIGADO desde ${s.since ? hm(s.since) : '?'}${s.code ? ` (erro ${s.code})` : ''}; o Mac mini está a tentar religar.`,

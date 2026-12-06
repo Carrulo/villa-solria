@@ -47,6 +47,7 @@ const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2, ssl
 let sock = null;
 let connected = false;
 let pairingRequested = false;
+let authState = null;
 let closedSince = null;
 let lastCode = null;
 let failures = 0; // consecutive closes without an open → backoff
@@ -54,6 +55,7 @@ let failures = 0; // consecutive closes without an open → backoff
 
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(dir, 'auth'));
+  authState = state;
   // Version from web.whatsapp.com itself. fetchLatestBaileysVersion reads a
   // file on GitHub that started answering 404, so it fell back to the
   // version bundled with rc14 and WhatsApp refused it with 405 (1 Dec 12 h,
@@ -84,6 +86,8 @@ async function connect() {
         const code = await sock.requestPairingCode(number);
         log('pairing code:', code);
         status({ state: 'pairing', code, number });
+        // For the assistant's whatsapp_ligar (migration 046).
+        db.query(`update whatsapp_status set pair_code = $1, pair_code_at = now() where id = 1`, [code]).catch((e) => log('pair code db', e.message));
       } else if (!number) {
         status({ state: 'qr', file: 'qr.png' });
       }
@@ -103,9 +107,12 @@ async function connect() {
       failures += 1;
       // 5 s, 10 s, 20 s … up to 5 min: don't hammer WhatsApp for hours from
       // the number we are trying to keep (9 176 attempts on 1 and 6 Dec).
-      const wait = Math.min(5_000 * 2 ** Math.min(failures - 1, 6), 300_000);
+      // While waiting to be paired, keep a fresh code coming instead.
+      const wait = state.creds.registered ? Math.min(5_000 * 2 ** Math.min(failures - 1, 6), 300_000) : 5_000;
       log('closed', code, `retry in ${Math.round(wait / 1000)}s`);
       status({ state: 'closed', code, since: closedSince || (closedSince = new Date().toISOString()) });
+      // Not linked yet: the next socket asks for a fresh pairing code.
+      if (!state.creds.registered) pairingRequested = false;
       if (code === DisconnectReason.loggedOut) {
         // Unlinked from the phone: drop the session so the next start pairs again.
         fs.rmSync(path.join(dir, 'auth'), { recursive: true, force: true });
@@ -168,7 +175,7 @@ async function logMessage(m) {
 
 // State + heartbeat for the watchdog and the assistant (migration 044).
 async function heartbeat() {
-  const state = connected ? 'connected' : fs.existsSync(path.join(dir, 'auth', 'creds.json')) ? 'closed' : 'pairing';
+  const state = connected ? 'connected' : authState && !authState.creds.registered ? 'pairing' : 'closed';
   await db.query(
     `update whatsapp_status set state = $1, code = $2, heartbeat_at = now(),
             since = case when state is distinct from $1 or since is null then coalesce($3::timestamptz, now()) else since end
@@ -177,8 +184,28 @@ async function heartbeat() {
   );
 }
 
+// Commands from the assistant (whatsapp_ligar, migration 046). Exiting is
+// enough: launchd (KeepAlive) starts the service again in ≤30 s.
+async function commands() {
+  const { rows } = await db.query(`select command from whatsapp_status where id = 1`);
+  const cmd = rows[0]?.command;
+  if (!cmd) return;
+  await db.query(`update whatsapp_status set command = null where id = 1`);
+  if (cmd === 'restart') {
+    log('command: restart');
+    process.exit(0);
+  }
+  if (cmd === 'pair') {
+    log('command: pair (drop session, ask for a pairing code)');
+    await db.query(`update whatsapp_status set pair_code = null, pair_code_at = null where id = 1`);
+    fs.rmSync(path.join(dir, 'auth'), { recursive: true, force: true });
+    process.exit(0);
+  }
+}
+
 async function drain() {
   await heartbeat().catch((e) => log('heartbeat error', e.message));
+  await commands().catch((e) => log('command error', e.message));
   if (!connected) return;
   // A guest message that waited more than 10 min (the connection was down)
   // may be out of date: hold it; the watchdog tells Bruno, who sends it
