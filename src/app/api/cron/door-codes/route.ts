@@ -13,7 +13,8 @@ import { lisbonToday } from '@/lib/cleaning-schedule';
 import { normalisePhone } from '@/lib/mcp/villa-tools';
 import { requireAdmin } from '@/lib/admin-auth';
 import { createManualBooking } from '@/lib/manual-booking';
-import { lisbonMs, ttlockAddPasscode, ttlockConfigured, ttlockDeletePasscode, ttlockVillaLockId } from '@/lib/ttlock';
+import { lisbonMs, ttlockAddPasscode, ttlockConfigured, ttlockDeletePasscode, ttlockRecords, ttlockVillaLockId } from '@/lib/ttlock';
+import { codeOpenings } from '@/lib/mcp/lock-tools';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -196,6 +197,34 @@ export async function GET(request: Request) {
       const msg = e instanceof Error ? e.message : String(e);
       log.push(`  erro: ${msg}`);
       await sendTelegramNotification(`⚠️ Não consegui criar o código da porta de ${b.guest_name} (${b.checkin_date}): ${msg}. Cria-o na app da TTLock.`);
+    }
+  }
+
+  // 3. Check-in seen on the lock (ticket #8): first opening with the guest's
+  // code → one Telegram line and bookings.checked_in_at (migration 045).
+  const { data: checkingIn } = await supabase
+    .from('bookings')
+    .select('id, guest_name, checkin_date, door_code')
+    .eq('status', 'confirmed')
+    .eq('is_test', false)
+    .is('checked_in_at', null)
+    .not('door_code', 'is', null)
+    .gte('checkin_date', addDays(today, -1))
+    .lte('checkin_date', today);
+  if (checkingIn?.length) {
+    try {
+      const records = await ttlockRecords(lockId, lisbonMs(addDays(today, -2), 0), Date.now());
+      for (const b of checkingIn) {
+        const o = codeOpenings(records, (b.door_code || '').trim());
+        if (!o.first || o.first < lisbonMs(addDays(b.checkin_date, -1), 0)) continue;
+        const at = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' }).format(new Date(o.first));
+        log.push(`${b.guest_name}: entrou às ${at}`);
+        if (dry) continue;
+        await supabase.from('bookings').update({ checked_in_at: new Date(o.first).toISOString() }).eq('id', b.id).is('checked_in_at', null);
+        await sendTelegramNotification(`🔑 ${b.guest_name} entrou na casa às ${at} (código da porta usado pela primeira vez).`);
+      }
+    } catch (e) {
+      log.push(`registo da fechadura: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
