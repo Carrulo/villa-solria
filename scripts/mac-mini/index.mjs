@@ -21,6 +21,7 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   isJidBroadcast,
   isJidGroup,
   isJidStatusBroadcast,
@@ -46,10 +47,16 @@ const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2, ssl
 let sock = null;
 let connected = false;
 let pairingRequested = false;
+let closedSince = null;
 
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(dir, 'auth'));
-  const { version } = await fetchLatestBaileysVersion();
+  // Version from web.whatsapp.com itself. fetchLatestBaileysVersion reads a
+  // file on GitHub that started answering 404, so it fell back to the
+  // version bundled with rc14 and WhatsApp refused it with 405 (1 Dec 12 h,
+  // 6 Dec 8 h+ — ticket #9).
+  let { version, isLatest } = await fetchLatestWaWebVersion();
+  if (!isLatest) ({ version } = await fetchLatestBaileysVersion());
   sock = makeWASocket({ version, auth: state, logger: pino({ level: 'warn' }), browser: Browsers.macOS("Chrome") });
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('messages.upsert', ({ messages }) => {
@@ -70,6 +77,7 @@ async function connect() {
     }
     if (connection === 'open') {
       connected = true;
+      closedSince = null;
       log('connected as', sock.user?.id);
       status({ state: 'connected', user: sock.user?.id });
     }
@@ -77,6 +85,7 @@ async function connect() {
       connected = false;
       const code = lastDisconnect?.error?.output?.statusCode;
       log('closed', code);
+      status({ state: 'closed', code, since: closedSince || (closedSince = new Date().toISOString()) });
       if (code === DisconnectReason.loggedOut) {
         // Unlinked from the phone: drop the session so the next start pairs again.
         fs.rmSync(path.join(dir, 'auth'), { recursive: true, force: true });
