@@ -48,6 +48,9 @@ let sock = null;
 let connected = false;
 let pairingRequested = false;
 let closedSince = null;
+let lastCode = null;
+let failures = 0; // consecutive closes without an open → backoff
+
 
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(path.join(dir, 'auth'));
@@ -59,6 +62,16 @@ async function connect() {
   if (!isLatest) ({ version } = await fetchLatestBaileysVersion());
   sock = makeWASocket({ version, auth: state, logger: pino({ level: 'warn' }), browser: Browsers.macOS("Chrome") });
   sock.ev.on('creds.update', saveCreds);
+  // Delivery / read receipts for what we sent (ticket #9).
+  sock.ev.on('messages.update', (updates) => {
+    for (const { key, update } of updates) {
+      if (!key?.fromMe || !key.id || typeof update?.status !== 'number' || update.status < 3) continue;
+      const col = update.status >= 4 ? 'read_at' : 'delivered_at';
+      db.query(`update whatsapp_outbox set ${col} = coalesce(${col}, now())${col === 'read_at' ? ', delivered_at = coalesce(delivered_at, now())' : ''} where wa_msg_id = $1`, [key.id]).catch((e) =>
+        log('receipt error', e.message)
+      );
+    }
+  });
   sock.ev.on('messages.upsert', ({ messages }) => {
     for (const m of messages) logMessage(m).catch((e) => log('log error', e.message));
   });
@@ -78,13 +91,20 @@ async function connect() {
     if (connection === 'open') {
       connected = true;
       closedSince = null;
+      lastCode = null;
+      failures = 0;
       log('connected as', sock.user?.id);
       status({ state: 'connected', user: sock.user?.id });
     }
     if (connection === 'close') {
       connected = false;
       const code = lastDisconnect?.error?.output?.statusCode;
-      log('closed', code);
+      lastCode = code ?? null;
+      failures += 1;
+      // 5 s, 10 s, 20 s … up to 5 min: don't hammer WhatsApp for hours from
+      // the number we are trying to keep (9 176 attempts on 1 and 6 Dec).
+      const wait = Math.min(5_000 * 2 ** Math.min(failures - 1, 6), 300_000);
+      log('closed', code, `retry in ${Math.round(wait / 1000)}s`);
       status({ state: 'closed', code, since: closedSince || (closedSince = new Date().toISOString()) });
       if (code === DisconnectReason.loggedOut) {
         // Unlinked from the phone: drop the session so the next start pairs again.
@@ -92,7 +112,7 @@ async function connect() {
         status({ state: 'logged_out' });
         pairingRequested = false;
       }
-      setTimeout(connect, 5_000);
+      setTimeout(connect, wait);
     }
   });
 }
@@ -146,8 +166,28 @@ async function logMessage(m) {
   );
 }
 
+// State + heartbeat for the watchdog and the assistant (migration 044).
+async function heartbeat() {
+  const state = connected ? 'connected' : fs.existsSync(path.join(dir, 'auth', 'creds.json')) ? 'closed' : 'pairing';
+  await db.query(
+    `update whatsapp_status set state = $1, code = $2, heartbeat_at = now(),
+            since = case when state is distinct from $1 or since is null then coalesce($3::timestamptz, now()) else since end
+      where id = 1`,
+    [state, connected ? null : lastCode, connected ? null : closedSince]
+  );
+}
+
 async function drain() {
+  await heartbeat().catch((e) => log('heartbeat error', e.message));
   if (!connected) return;
+  // A guest message that waited more than 10 min (the connection was down)
+  // may be out of date: hold it; the watchdog tells Bruno, who sends it
+  // himself or has the assistant release or cancel it. Alerts and lists to
+  // Bruno/Leonor still go (ticket #9).
+  await db.query(
+    `update whatsapp_outbox set status = 'held', error = 'ficou em fila mais de 10 min (WhatsApp em baixo)'
+      where status = 'pending' and copy_owner_label is not null and created_at < now() - interval '10 minutes'`
+  );
   // A message queued while the number was unlinked is stale by now; do not
   // deliver yesterday's alert or last week's list the moment it reconnects.
   await db.query(
@@ -162,8 +202,11 @@ async function drain() {
   for (const row of rows) {
     const jid = `${row.to_phone.replace(/\D/g, '')}@s.whatsapp.net`;
     try {
-      await sock.sendMessage(jid, { text: row.body });
-      await db.query(`update whatsapp_outbox set status = 'sent', sent_at = now(), error = null where id = $1`, [row.id]);
+      const sent = await sock.sendMessage(jid, { text: row.body });
+      await db.query(`update whatsapp_outbox set status = 'sent', sent_at = now(), error = null, wa_msg_id = $2 where id = $1`, [
+        row.id,
+        sent?.key?.id || null,
+      ]);
       log('sent', row.id, jid);
     } catch (err) {
       const failed = row.attempts >= MAX_ATTEMPTS;

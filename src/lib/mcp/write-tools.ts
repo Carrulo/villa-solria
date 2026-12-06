@@ -24,6 +24,7 @@ import { buildGuideMessage } from '@/lib/guide-message';
 import { guideUrl } from '@/lib/guide-url';
 import { displayGuestName } from '@/lib/cleaning-message';
 import { addDays, isIsoDate, normalisePhone, spokenDate } from '@/lib/mcp/villa-tools';
+import { OUTBOX_COLS, outboxState, sendOutcome, whatsappStatus, type OutboxRow } from '@/lib/whatsapp-status';
 
 const CONFIRM_TTL = 10 * 60;
 
@@ -207,7 +208,9 @@ export async function toolWhatsappEnviar(
 
   const canonical = { contacto: r.phone, texto };
   if (!args.confirmacao) {
-    return `Vou enviar do WhatsApp da Villa para ${r.label} (+${r.phone}; ${r.allowedBecause}):\n«${texto}»${ASK(confirmationFor('whatsapp_enviar', canonical))}`;
+    const st = await whatsappStatus(supabase);
+    const warn = st.up ? '' : `\n⚠️ ${st.text} A mensagem ficaria em fila; se for urgente, é melhor o Bruno enviar do pessoal.`;
+    return `Vou enviar do WhatsApp da Villa para ${r.label} (+${r.phone}; ${r.allowedBecause}):\n«${texto}»${warn}${ASK(confirmationFor('whatsapp_enviar', canonical))}`;
   }
   const bad = await checkConfirmation(supabase, 'whatsapp_enviar', canonical, args.confirmacao);
   if (bad) return bad;
@@ -216,12 +219,14 @@ export async function toolWhatsappEnviar(
   // WhatsApp once the Mac mini has sent it — or a "reenvia do teu" if it
   // could not (trigger in migration 038).
   const isGuest = r.kind === 'guest';
-  const { error } = await supabase
+  const { data: q, error } = await supabase
     .from('whatsapp_outbox')
-    .insert({ to_phone: r.phone, body: texto, copy_owner_label: isGuest ? r.label : null });
-  if (error) return `Não consegui pôr a mensagem na fila: ${error.message}`;
+    .insert({ to_phone: r.phone, body: texto, copy_owner_label: isGuest ? r.label : null })
+    .select('id')
+    .single();
+  if (error || !q) return `Não consegui pôr a mensagem na fila: ${error?.message || 'sem id'}`;
   await audit(`Enviou WhatsApp a ${r.label} (+${r.phone}):\n${texto}`);
-  return `Feito: a mensagem para ${r.label} foi para a fila e sai do WhatsApp da Villa nos próximos segundos.${isGuest ? ' Recebes uma cópia no teu WhatsApp quando sair (ou um aviso se falhar).' : ''}`;
+  return sendOutcome(supabase, q.id, r.label, isGuest);
 }
 
 // ---------------------------------------------------------------------------
@@ -620,16 +625,20 @@ export async function toolEnviarGuia(
   }
   const canonical = { reserva: (args.reserva || '').trim(), entrada: args.entrada, telefone: phone, lingua: lang };
   if (!args.confirmacao) {
-    return `Vou enviar do WhatsApp da Villa para ${b.guest_name} (+${phone}), em ${LANG_NAME[lang]}, a mensagem do guia${codeNote}:\n«${message}»${ASK(confirmationFor('enviar_guia', canonical))}`;
+    const st = await whatsappStatus(supabase);
+    const warn = st.up ? '' : `\n⚠️ ${st.text} Ficaria em fila; melhor via pessoal.`;
+    return `Vou enviar do WhatsApp da Villa para ${b.guest_name} (+${phone}), em ${LANG_NAME[lang]}, a mensagem do guia${codeNote}:\n«${message}»${warn}${ASK(confirmationFor('enviar_guia', canonical))}`;
   }
   const bad = await checkConfirmation(supabase, 'enviar_guia', canonical, args.confirmacao);
   if (bad) return bad;
 
   // Copy to Bruno's WhatsApp once sent, or a "reenvia do teu" (migration 038).
-  const { error } = await supabase
+  const { data: q, error } = await supabase
     .from('whatsapp_outbox')
-    .insert({ to_phone: phone, body: message, copy_owner_label: b.guest_name });
-  if (error) return `Não consegui pôr a mensagem na fila: ${error.message}`;
+    .insert({ to_phone: phone, body: message, copy_owner_label: b.guest_name })
+    .select('id')
+    .single();
+  if (error || !q) return `Não consegui pôr a mensagem na fila: ${error?.message || 'sem id'}`;
   // guide_sent_at: the automatic guide (/api/cron/guide-send) won't resend.
   const patch: Record<string, string | boolean> = { guide_sent_at: new Date().toISOString() };
   if (args.telefone && normalisePhone(b.guest_phone || '') !== phone) patch.guest_phone = `+${phone}`;
@@ -639,7 +648,7 @@ export async function toolEnviarGuia(
   }
   await supabase.from('bookings').update(patch).eq('id', b.id);
   await audit(`Enviou o guia a ${b.guest_name} (+${phone}, ${lang})${b.door_code ? ' com código da porta' : ''}`);
-  return `Feito: o guia para ${b.guest_name} foi para a fila e sai do WhatsApp da Villa nos próximos segundos. Recebes uma cópia no teu WhatsApp quando sair (ou um aviso se falhar).`;
+  return `Guia de ${b.guest_name}: ${await sendOutcome(supabase, q.id, b.guest_name, true)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -731,4 +740,74 @@ export async function toolEnviarEmail(
   // An answer to a site contact (ticket #7): mark it replied.
   await supabase.from('contact_messages').update({ replied_at: new Date().toISOString(), status: 'replied' }).eq('email', para.toLowerCase()).is('replied_at', null);
   return `Feito: email enviado para ${para}${cfg.ownerCopy ? '; tens uma cópia no teu email' : ''}.`;
+}
+
+// ---------------------------------------------------------------------------
+// whatsapp_estado / whatsapp_fila (ticket #9): the real state of the Villa's
+// WhatsApp and of each message, and a way to withdraw one that is no longer
+// wanted (or let a held one go).
+
+export async function toolWhatsappEstado(supabase: SupabaseClient, args: { contacto?: string }): Promise<string> {
+  const st = await whatsappStatus(supabase);
+  let q = supabase.from('whatsapp_outbox').select(OUTBOX_COLS).order('id', { ascending: false }).limit(25);
+  let who = '';
+  if (args.contacto?.trim()) {
+    const r = await resolveRecipient(supabase, args.contacto);
+    if (typeof r === 'string') return `${st.text}\n${r}`;
+    q = q.eq('to_phone', r.phone);
+    who = ` para ${r.label}`;
+  }
+  const { data } = await q;
+  // Bruno's own copies ("📤 Enviado a …", "❌ Não foi possível …") only add noise.
+  const rows = ((data || []) as OutboxRow[]).filter((r) => r.copy_owner_label || !/^(📤 Enviado a|❌ Não foi possível enviar a)/.test(r.body)).slice(0, 8);
+  if (!rows.length) return `${st.text}\nSem mensagens${who} na fila do WhatsApp da Villa.`;
+  const lines = rows.map((r) => {
+    const preview = r.body.replace(/\s+/g, ' ').slice(0, 70);
+    return `n.º ${r.id} → ${r.copy_owner_label || '+' + r.to_phone}: ${outboxState(r)} — «${preview}${r.body.length > 70 ? '…' : ''}»`;
+  });
+  return `${st.text}\nÚltimas mensagens${who}:\n${lines.join('\n')}`;
+}
+
+export async function toolWhatsappFila(
+  supabase: SupabaseClient,
+  args: { acao: 'cancelar' | 'enviar'; numero?: number; contacto?: string; confirmacao?: string }
+): Promise<string> {
+  if (args.acao === 'cancelar') {
+    // Withdrawing is the safe direction: one step, so it also works by voice.
+    let q = supabase.from('whatsapp_outbox').update({ status: 'cancelled', error: 'cancelada pelo assistente' }).in('status', ['pending', 'held']);
+    if (args.numero) q = q.eq('id', args.numero);
+    else if (args.contacto?.trim()) {
+      const r = await resolveRecipient(supabase, args.contacto);
+      if (typeof r === 'string') return r;
+      q = q.eq('to_phone', r.phone);
+    } else return 'Diz-me o n.º da mensagem (whatsapp_estado mostra-o) ou para quem era.';
+    const { data, error } = await q.select('id, copy_owner_label, to_phone');
+    if (error) return `Não consegui cancelar: ${error.message}`;
+    if (!data?.length) return 'Não havia nenhuma mensagem em fila ou retida com esses dados (pode já ter saído — vê whatsapp_estado).';
+    await audit(`Cancelou no WhatsApp da Villa: ${data.map((d) => `n.º ${d.id} (${d.copy_owner_label || '+' + d.to_phone})`).join(', ')}`);
+    return `Cancelada${data.length > 1 ? 's' : ''}: ${data.map((d) => `n.º ${d.id}`).join(', ')}. Já não sai${data.length > 1 ? 'em' : ''}.`;
+  }
+
+  // enviar: let a held message go now (it is going to a guest: two steps).
+  if (!args.numero) return 'Diz-me o n.º da mensagem retida (whatsapp_estado mostra-o).';
+  const { data: row } = await supabase.from('whatsapp_outbox').select(OUTBOX_COLS).eq('id', args.numero).maybeSingle();
+  if (!row) return `Não encontrei a mensagem n.º ${args.numero}.`;
+  const r = row as OutboxRow;
+  if (r.status !== 'held') return `A mensagem n.º ${r.id} não está retida: ${outboxState(r)}.`;
+  const st = await whatsappStatus(supabase);
+  const canonical = { numero: r.id };
+  if (!args.confirmacao) {
+    return `Vou deixar sair agora a mensagem n.º ${r.id} para ${r.copy_owner_label || ''} (+${r.to_phone}), que estava retida desde ${r.created_at.slice(11, 16)} UTC:\n«${r.body}»${st.up ? '' : `\n⚠️ ${st.text}`}${ASK(confirmationFor('whatsapp_fila', canonical))}`;
+  }
+  const bad = await checkConfirmation(supabase, 'whatsapp_fila', canonical, args.confirmacao);
+  if (bad) return bad;
+  const { data: upd } = await supabase
+    .from('whatsapp_outbox')
+    .update({ status: 'pending', created_at: new Date().toISOString(), attempts: 0, error: null, alerted_at: null })
+    .eq('id', r.id)
+    .eq('status', 'held')
+    .select('id');
+  if (!upd?.length) return 'Entretanto a mensagem mudou de estado; vê whatsapp_estado.';
+  await audit(`Libertou a mensagem retida n.º ${r.id} para ${r.copy_owner_label || '+' + r.to_phone}`);
+  return sendOutcome(supabase, r.id, r.copy_owner_label || `+${r.to_phone}`, Boolean(r.copy_owner_label));
 }

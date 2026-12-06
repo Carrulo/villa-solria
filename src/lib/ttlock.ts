@@ -122,3 +122,42 @@ export async function ttlockVillaLockId(): Promise<number> {
   if (locks.length !== 1) throw new Error(`Esperava 1 fechadura na conta TTLock, há ${locks.length}`);
   return locks[0].lockId;
 }
+
+export interface TTLockRecord {
+  recordType: number;
+  success: boolean;
+  keyboardPwd: string | null;
+  username: string | null;
+  lockDate: number;
+}
+
+/** Unlock/lock history (newest first), up to 300 rows in the window. */
+export async function ttlockRecords(lockId: number, startMs: number, endMs: number): Promise<TTLockRecord[]> {
+  const out: TTLockRecord[] = [];
+  for (let page = 1; page <= 3; page++) {
+    const j = await ttlockGet<{ list?: Array<Record<string, unknown>>; pages?: number }>('/v3/lockRecord/list', {
+      lockId,
+      startDate: startMs,
+      endDate: endMs,
+      pageNo: page,
+      pageSize: 100,
+    });
+    for (const r of j.list || []) {
+      out.push({
+        recordType: Number(r.recordType),
+        success: Number(r.success) === 1,
+        keyboardPwd: r.keyboardPwd != null ? String(r.keyboardPwd) : null,
+        username: r.username != null ? String(r.username) : null,
+        lockDate: Number(r.lockDate),
+      });
+    }
+    if (!j.pages || page >= j.pages) break;
+  }
+  return out.sort((a, b) => b.lockDate - a.lockDate);
+}
+
+/** Gateways on the account and whether each is online. */
+export async function ttlockGateways(): Promise<Array<{ name: string; online: boolean }>> {
+  const j = await ttlockGet<{ list?: Array<Record<string, unknown>> }>('/v3/gateway/list', { pageNo: 1, pageSize: 20 });
+  return (j.list || []).map((g) => ({ name: String(g.gatewayName || g.networkName || g.gatewayId || ''), online: Number(g.isOnline) === 1 }));
+}
