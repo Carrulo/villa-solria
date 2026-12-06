@@ -99,6 +99,7 @@ async function connect() {
       failures = 0;
       log('connected as', sock.user?.id);
       status({ state: 'connected', user: sock.user?.id });
+      db.query(`update whatsapp_status set state = 'connected', code = null, since = now(), heartbeat_at = now() where id = 1`).catch((e) => log('status db', e.message));
     }
     if (connection === 'close') {
       connected = false;
