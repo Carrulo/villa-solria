@@ -21,12 +21,14 @@ const nextConfig: NextConfig = {
       { source: '/:locale(en|es|de)/booking/:path*', headers: NOINDEX },
       // OAuth approval for the voice assistant: never inside someone
       // else's frame, or a click on "Autorizar" could be stolen.
+      // TEMPORÁRIO (20/12/2026, pedido do Bruno): a Muse (Meta AI) abre a
+      // página dentro de um frame em agent.meta.ai. Só esse site pode
+      // embutir a página; repor 'none' + DENY depois de a Muse ligar.
       {
         source: '/mcp/:path*',
         headers: [
           ...NOINDEX,
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self' https://agent.meta.ai" },
         ],
       },
     ];
