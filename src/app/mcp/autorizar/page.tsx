@@ -9,6 +9,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { adminFetch } from '@/lib/admin-fetch';
+import GoogleSignIn from '@/components/admin/GoogleSignIn';
 
 function Approve() {
   const params = useSearchParams();
@@ -42,20 +43,6 @@ function Approve() {
     setBusy(false);
     if (error) setError(error.message);
     else setSession('in');
-  }
-
-  async function loginGoogle() {
-    setBusy(true);
-    setError('');
-    // Volta a esta mesma página, com os parâmetros OAuth do conector intactos.
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.href },
-    });
-    if (error) {
-      setBusy(false);
-      setError(error.message);
-    }
   }
 
   async function call(payload: Record<string, unknown>) {
@@ -95,14 +82,7 @@ function Approve() {
         {session === 'out' && (
           <form onSubmit={login} className="space-y-3">
             <p className="text-sm text-stone-600">Entra com a conta do admin para autorizar.</p>
-            <button
-              type="button"
-              onClick={loginGoogle}
-              disabled={busy}
-              className="w-full border border-stone-300 rounded-lg py-2 text-sm font-medium disabled:opacity-50"
-            >
-              Entrar com Google
-            </button>
+            <GoogleSignIn theme="outline" onSignedIn={() => setSession('in')} onError={setError} />
             <p className="text-xs text-center text-stone-400">ou com email</p>
             <input
               type="email"

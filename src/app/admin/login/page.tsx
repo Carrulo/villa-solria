@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { LogIn, AlertCircle } from 'lucide-react';
+import GoogleSignIn from '@/components/admin/GoogleSignIn';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -29,22 +30,6 @@ export default function AdminLoginPage() {
     }
 
     router.push('/admin');
-  };
-
-  // 20/12/2026: login com a conta Google (Supabase Auth). Os registos públicos estão fechados
-  // (disable_signup), por isso só entra quem já tem conta — hoje só o Bruno.
-  const handleGoogle = async () => {
-    setLoading(true);
-    setError('');
-    setInfo('');
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/admin` },
-    });
-    if (error) {
-      setError(error.message);
-      setLoading(false);
-    }
   };
 
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -95,14 +80,7 @@ export default function AdminLoginPage() {
 
           {!forgotMode && (
             <>
-              <button
-                type="button"
-                onClick={handleGoogle}
-                disabled={loading}
-                className="w-full py-3.5 bg-white text-gray-900 font-semibold rounded-xl hover:bg-gray-100 transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                Entrar com Google
-              </button>
+              <GoogleSignIn onSignedIn={() => router.push('/admin')} onError={setError} />
               <div className="flex items-center gap-3 my-5 text-xs text-gray-500">
                 <div className="h-px flex-1 bg-white/10" />
                 ou com email
