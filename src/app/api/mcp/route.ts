@@ -36,6 +36,7 @@ import {
 import { toolTicketActualizar, toolTicketCriar, toolTicketsListar } from '@/lib/mcp/ticket-tools';
 import { toolContactos } from '@/lib/mcp/contact-tools';
 import { toolFechadura } from '@/lib/mcp/lock-tools';
+import { toolPixelDefinirId, toolPixelEstado, toolTrafegoResumo } from '@/lib/mcp/tracking-tools';
 
 export const maxDuration = 60;
 
@@ -66,6 +67,7 @@ Ferramentas que mudam coisas (whatsapp_enviar, enviar_email, enviar_guia, defini
 Mensagens do formulário de contacto do site: ferramenta contactos (lista as por responder; com quem = nome ou email lê a mensagem inteira). Responder com enviar_email para o email da pessoa.
 Guia do hóspede, pela ordem do Bruno: 1) definir_codigo_porta grava o telefone de WhatsApp do hóspede, o código da porta e/ou a língua do guia — qualquer um sozinho serve; quando o Bruno só dá o telefone, grava só o telefone (o código da porta gera-se sozinho a partir dele) (pergunta a nacionalidade/língua se não souberes; cria a ficha se a estadia só existir no calendário da plataforma); 2) enviar_guia com via villa (envia do WhatsApp da Villa) ou via pessoal (devolve o texto e o link para ele enviar do telemóvel; se a ferramenta whatsapp_pessoal_propor_envio estiver disponível, propõe por lá). Ao ler um código em voz, dígito a dígito.
 Se uma ferramenta for recusada ou bloqueada pela app (pedido de permissão que não se pode aceitar em voz, ou ferramenta desligada), di-lo logo ao Bruno na mesma resposta: qual ferramenta, que NADA foi feito, e que o remédio é claude.ai → Definições → Conectores → Villa Solria → essa ferramenta → "Permitir sempre". Nunca digas que algo ficou feito sem a resposta "Feito" da ferramenta. Se for urgente (ex.: bloquear datas com a casa por limpar), regista um ticket urgente com ticket_criar e diz-lhe para o fazer já no admin (villasolria.com/admin).
+Medição dos anúncios: pixel_estado (Pixel e Conversions API), trafego_resumo (visitas e reservas directas por origem/campanha), pixel_definir_id (dois passos, só com o sim do Bruno).
 Tickets: quando o Bruno disser "abre um ticket", "anota que é preciso…", "lembra-te de melhorar…", usa ticket_criar (não precisa de confirmação). Escolhe o tipo: problema (algo partido), melhoria, upgrade (comprar/instalar algo novo).`;
 
 const mcp = createMcpHandler(
@@ -232,6 +234,49 @@ const mcp = createMcpHandler(
         annotations: { title: 'Fechadura e check-in', ...READ },
       },
       async (args) => run(() => toolFechadura(createServerClient(), args))()
+    );
+
+    server.registerTool(
+      'pixel_estado',
+      {
+        title: 'Estado do Meta Pixel',
+        description:
+          'Medição do site: se o Meta Pixel está activo e com que Pixel ID (dataset), que eventos estão configurados (PageView, ViewContent, InitiateCheckout, Purchase), se a Conversions API está ligada (o token nunca é mostrado), envios dos últimos 7 dias com erros, e o último evento de teste.',
+        inputSchema: z.object({}),
+        annotations: { title: 'Estado do Meta Pixel', ...READ },
+      },
+      async () => run(() => toolPixelEstado(createServerClient()))()
+    );
+
+    server.registerTool(
+      'pixel_definir_id',
+      {
+        title: 'Definir o Pixel ID da Meta',
+        description:
+          'Muda o Pixel ID (dataset da Meta) que o site e a Conversions API usam. Dois passos: chama sem confirmacao, lê o resumo ao Bruno e só com o sim dele chama outra vez com o código. Fica registado quem mudou e quando. Não mexe no token da Conversions API.',
+        inputSchema: z.object({
+          pixel_id: z.string().max(25).describe('Novo Pixel ID, só algarismos'),
+          confirmacao: opt(z.string().max(2000)).describe('Código devolvido no primeiro passo'),
+        }),
+        annotations: { title: 'Definir o Pixel ID da Meta', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      async (args, extra) =>
+        run(() => toolPixelDefinirId(createServerClient(), args, `Bruno via ${extra?.http?.authInfo?.clientId || 'cliente MCP'}`))()
+    );
+
+    server.registerTool(
+      'trafego_resumo',
+      {
+        title: 'Tráfego e reservas directas por origem',
+        description:
+          'Resumo das visitas ao site (sem cookies) e das reservas directas pagas por origem/UTM/campanha num período, para cruzar com as campanhas Meta. Por omissão os últimos 30 dias. Dados de origem só desde 20/12/2026.',
+        inputSchema: z.object({
+          desde: opt(date('Primeiro dia')),
+          ate: opt(date('Último dia (incluído)')),
+        }),
+        annotations: { title: 'Tráfego e reservas directas por origem', ...READ },
+      },
+      async (args) => run(() => toolTrafegoResumo(createServerClient(), args))()
     );
 
     server.registerTool(
@@ -496,10 +541,10 @@ const handler = withMcpAuth(
   mcp,
   async (_req, bearer) => {
     if (!oauthConfigured() || !bearer) return undefined;
-    const t = verify<{ sub: string; ver: number; aud: string; exp: number }>('access', bearer);
+    const t = verify<{ sub: string; ver: number; aud: string; exp: number; app?: string }>('access', bearer);
     if (!t || t.aud !== RESOURCE || t.sub !== ownerUserId()) return undefined;
     if (t.ver !== (await currentVersion())) return undefined;
-    return { token: bearer, clientId: 'claude', scopes: [SCOPE], expiresAt: t.exp ?? Math.floor(Date.now() / 1000) + ACCESS_TTL };
+    return { token: bearer, clientId: typeof t.app === 'string' && t.app ? t.app : 'cliente MCP', scopes: [SCOPE], expiresAt: t.exp ?? Math.floor(Date.now() / 1000) + ACCESS_TTL };
   },
   { required: true, resourceUrl: ISSUER, resourceMetadataPath: '/.well-known/oauth-protected-resource/api/mcp' }
 );

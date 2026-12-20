@@ -67,6 +67,8 @@ function BookingSuccessContent() {
         trackMetaEvent('Purchase', {
           currency: 'EUR',
           value,
+          content_ids: bookingId ? [bookingId] : undefined,
+          order_id: data?.booking?.reference || undefined,
           ...(bookingId ? { eventID: `purchase_${bookingId}` } : {}),
         });
       })
@@ -76,10 +78,8 @@ function BookingSuccessContent() {
           currency: 'EUR',
           value: 0,
         });
-        trackMetaEvent('Purchase', {
-          currency: 'EUR',
-          value: 0,
-        });
+        // No Meta Purchase here: without the booking we have neither the value
+        // nor the event_id, and the server-side CAPI Purchase already counts it.
       });
   }, [searchParams]);
 

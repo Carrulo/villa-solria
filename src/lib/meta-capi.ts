@@ -143,6 +143,15 @@ async function loadSettings(): Promise<CapiSettings | null> {
   }
 }
 
+/** One row per CAPI send in meta_capi_log (read by the MCP pixel_estado). Never throws. */
+async function logCapi(row: { event_name: string; event_id: string; pixel_id: string; ok: boolean; status?: number; test: boolean; error?: string }) {
+  try {
+    await createServerClient().from('meta_capi_log').insert(row);
+  } catch {
+    /* logging must never break a booking */
+  }
+}
+
 /** Force a reload on the next sendMetaEvent call (e.g. after admin saves). */
 export function invalidateMetaCapiSettings() {
   cachedSettings = null;
@@ -231,6 +240,7 @@ export async function sendMetaEvent(
     settings.accessToken,
   )}`;
 
+  const logBase = { event_name: eventName, event_id: options.eventId, pixel_id: settings.pixelId, test: !!settings.testEventCode };
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -244,6 +254,7 @@ export async function sendMetaEvent(
         `[meta-capi] ${eventName} failed (${res.status}):`,
         text.slice(0, 500),
       );
+      await logCapi({ ...logBase, ok: false, status: res.status, error: text.slice(0, 300) });
       return false;
     }
 
@@ -256,9 +267,11 @@ export async function sendMetaEvent(
         json.events_received ?? '?'
       })`,
     );
+    await logCapi({ ...logBase, ok: true, status: res.status });
     return true;
   } catch (err) {
     console.error(`[meta-capi] ${eventName} network error:`, err);
+    await logCapi({ ...logBase, ok: false, error: String(err).slice(0, 300) });
     return false;
   }
 }

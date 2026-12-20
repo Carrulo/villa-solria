@@ -5,6 +5,7 @@ import Image from 'next/image';
 import AmenityIcon from '@/components/AmenityIcon';
 import { supabase, getPhotoUrl, type Photo } from '@/lib/supabase';
 import RotatingImage from '@/components/RotatingImage';
+import MetaViewContent from '@/components/MetaViewContent';
 import {
   AirVent, Wifi, UtensilsCrossed, GlassWater, WashingMachine,
   Flame, Beef, Car, Lock, Sun, Eye, TreePine, Coffee,
@@ -123,6 +124,7 @@ export default async function VillaPage() {
 
   return (
     <div>
+      <MetaViewContent />
       {/* Hero Image */}
       <div className="relative h-[40vh] lg:h-[50vh] w-full">
         <Image

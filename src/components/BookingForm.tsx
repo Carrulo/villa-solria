@@ -8,7 +8,7 @@ import { COUNTRIES } from '@/lib/countries';
 import { useEffect, useMemo, useState } from 'react';
 import { Send, AlertCircle, ShieldCheck, Sparkles, PawPrint, Check } from 'lucide-react';
 import AvailabilityCalendar, { type DateRange } from './AvailabilityCalendar';
-import { trackGA4Event, trackMetaEvent } from './Analytics';
+import { getAttribution, trackGA4Event, trackMetaEvent } from './Analytics';
 import TrustStrip from './TrustStrip';
 
 type Season = {
@@ -305,7 +305,7 @@ export default function BookingForm() {
       const checkoutRes = await fetch('/api/checkout/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId, locale }),
+        body: JSON.stringify({ bookingId, locale, attribution: getAttribution() }),
       });
 
       const checkoutResult = await checkoutRes.json();

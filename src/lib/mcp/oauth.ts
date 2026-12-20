@@ -162,7 +162,8 @@ export async function spend(supabase: SupabaseClient, jti: string): Promise<bool
 export function issueTokens(cid: string, sub: string, ver: number) {
   const now = Math.floor(Date.now() / 1000);
   return {
-    access_token: sign('access', { sub, ver, aud: RESOURCE, exp: now + ACCESS_TTL }),
+    // app = the client's registered name (e.g. "Claude", the Muse), for the audit trail.
+    access_token: sign('access', { sub, ver, aud: RESOURCE, exp: now + ACCESS_TTL, app: (readClient(cid)?.client_name || '').slice(0, 40) || undefined }),
     refresh_token: sign('refresh', { cid, sub, ver, jti: b64(randomBytes(16)), exp: now + REFRESH_TTL }),
     token_type: 'Bearer',
     expires_in: ACCESS_TTL,

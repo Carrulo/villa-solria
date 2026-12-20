@@ -3,6 +3,7 @@
 import Script from 'next/script';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useCallback, Suspense } from 'react';
+import { attributionFromLocation, type Attribution } from '@/lib/attribution';
 
 /* ──────────── Cookie consent helpers ──────────── */
 
@@ -78,6 +79,62 @@ export function trackMetaEvent(
   }
 }
 
+/* ──────────── Visit origin (no cookies, no storage) ──────────── */
+
+// Kept in memory for this page load only: the landing URL's UTM/click id and
+// the external referrer. Counted once per full load in site_visits and sent
+// with the checkout so the booking keeps its origin.
+let landing: Attribution | null = null;
+
+export function getAttribution(): Attribution | null {
+  return landing;
+}
+
+function recordLanding() {
+  if (landing || typeof window === 'undefined') return;
+  landing = attributionFromLocation(window.location.href, document.referrer);
+  fetch('/api/track/visit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(landing),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/**
+ * ViewContent on the villa page: browser Pixel + Conversions API with the same
+ * event_id. Waits up to ~8 s for the Pixel (it only loads with marketing
+ * consent); without it nothing is sent.
+ */
+export function trackViewContent() {
+  if (typeof window === 'undefined') return () => {};
+  let tries = 0;
+  const timer = window.setInterval(() => {
+    tries += 1;
+    if (typeof window.fbq === "function") {
+      window.clearInterval(timer);
+      const eventID = `vc_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+      trackMetaEvent('ViewContent', {
+        content_name: 'Villa Solria',
+        content_category: 'vacation_rental',
+        content_ids: ['villa-solria'],
+        content_type: 'product',
+        currency: 'EUR',
+        eventID,
+      });
+      fetch('/api/track/view-content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventId: eventID, url: window.location.href }),
+        keepalive: true,
+      }).catch(() => {});
+    } else if (tries >= 16) {
+      window.clearInterval(timer);
+    }
+  }, 500);
+  return () => window.clearInterval(timer);
+}
+
 /* ──────────── Inner component (uses useSearchParams) ──────────── */
 
 function AnalyticsInner() {
@@ -88,6 +145,10 @@ function AnalyticsInner() {
   const [ids, setIds] = useState<TrackingIds | null>(null);
   const [ga4Ready, setGa4Ready] = useState(false);
   const [metaReady, setMetaReady] = useState(false);
+
+  useEffect(() => {
+    recordLanding();
+  }, []);
 
   // Fetch tracking IDs once
   useEffect(() => {

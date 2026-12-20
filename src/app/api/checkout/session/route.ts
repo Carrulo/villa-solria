@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStripeFromSettings } from '@/lib/stripe';
 import { createServerClient } from '@/lib/supabase-server';
 import { sendMetaEvent, eventIdFor, extractClientContext } from '@/lib/meta-capi';
+import { cleanAttribution } from '@/lib/attribution';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -151,6 +152,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { bookingId, locale: rawLocale = 'pt' } = body;
+    const attribution = cleanAttribution(body.attribution);
 
     if (!bookingId) {
       return NextResponse.json({ error: 'Missing bookingId' }, { status: 400 });
@@ -339,7 +341,7 @@ export async function POST(request: NextRequest) {
       booking.status === 'pending_payment' ? booking.stripe_session_id || null : null;
     const { data: held, error: holdError } = await supabase
       .from('bookings')
-      .update({ status: 'pending_payment', stripe_session_id: session.id })
+      .update({ status: 'pending_payment', stripe_session_id: session.id, ...(attribution ? { attribution } : {}) })
       .eq('id', bookingId)
       .in('status', ['pending', 'pending_payment'])
       .select('id');
