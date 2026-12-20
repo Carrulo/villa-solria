@@ -71,12 +71,14 @@ export function verify<T extends Record<string, unknown>>(typ: Typ, token: strin
 
 /**
  * Where a client may send Bruno back after approval. Exact claude.ai
- * callback, or a loopback address (Claude Code / MCP Inspector on this
+ * callback, the Muse (Meta AI) callback, or a loopback address (Claude Code / MCP Inspector on this
  * machine). Anything else is refused at registration and at authorise.
  */
 export function redirectAllowed(uri: string): boolean {
   if (uri === 'https://claude.ai/api/mcp/auth_callback') return true;
   if (uri === 'https://claude.com/api/mcp/auth_callback') return true;
+  // Muse (Meta AI), pedido do Bruno a 20/12/2026. O login de admin e o código VS- no Telegram continuam a proteger.
+  if (uri === 'https://agent.meta.ai/api/hatch/oauth/callback') return true;
   try {
     const u = new URL(uri);
     return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1') && !u.username && !u.password;

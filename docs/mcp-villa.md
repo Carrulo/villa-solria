@@ -19,7 +19,7 @@ Conector personalizado do claude.ai para gerir a casa a falar: reservas, disponi
 
 Numa conta pessoal, o claude.ai não deixa pôr um cabeçalho fixo. Por isso o acesso funciona por OAuth:
 
-1. O claude.ai regista-se sozinho em `/api/mcp/oauth/register` (DCR). O `client_id` é a lista assinada dos endereços de retorno. Só são aceites `https://claude.ai/api/mcp/auth_callback` e endereços loopback (`localhost` / `127.0.0.1`, para o Claude Code e o MCP Inspector).
+1. O claude.ai regista-se sozinho em `/api/mcp/oauth/register` (DCR). O `client_id` é a lista assinada dos endereços de retorno. Só são aceites `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`, o da Muse (`https://agent.meta.ai/api/hatch/oauth/callback`, acrescentado a 20/12/2026 a pedido do Bruno) e endereços loopback (`localhost` / `127.0.0.1`, para o Claude Code e o MCP Inspector).
 2. `/api/mcp/oauth/authorize` reencaminha para **`/mcp/autorizar`**. Essa página fica fora de `/admin` para o login não perder os parâmetros. Tem o seu próprio formulário de login.
 3. O botão **Autorizar** chama `/api/mcp/oauth/approve`. Há duas fechaduras:
    - **Conta**: só a conta Supabase em `MCP_OWNER_USER_ID`, e nenhuma outra, mesmo com sessão iniciada. O signup do Supabase ainda está aberto.
