@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase-server';
 import { buildUpcomingMessage } from '@/lib/cleaning-message';
 import { queueWhatsApp } from '@/lib/whatsapp-outbox';
+import { CONFIRM_FOOTER, confirmedSet, loadConfirmations, markAsked } from '@/lib/cleaning-confirm';
 import { lisbonToday, loadCleanerSettings, loadCleaningSchedule } from '@/lib/cleaning-schedule';
 
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,14 @@ export async function GET(request: Request) {
   // A quiet week needs no message; the full list always goes.
   if (scope === 'week' && upcoming.length === 0) return NextResponse.json({ ok: true, sent: false });
 
-  await queueWhatsApp(cleaner.phone, buildUpcomingMessage(upcoming, cleaner.name));
+  // Ask her to confirm (migration 050) unless every day listed is already confirmed.
+  const confirmations = await loadConfirmations(supabase, today);
+  const confirmed = confirmedSet(upcoming, confirmations);
+  const ask = upcoming.some((u) => !confirmed.has(u.cleaning_date));
+  await queueWhatsApp(
+    cleaner.phone,
+    buildUpcomingMessage(upcoming, cleaner.name, { confirmed, footer: ask ? CONFIRM_FOOTER : undefined })
+  );
+  if (ask) await markAsked(supabase, upcoming, confirmations);
   return NextResponse.json({ ok: true, sent: true, scope, cleanings: upcoming.length });
 }

@@ -126,7 +126,7 @@ const mcp = createMcpHandler(
       {
         title: 'Limpezas',
         description:
-          'Próximas limpezas da casa, dia a dia: troca (sai e entra gente no mesmo dia, limpar entre 11h e 16h), saída simples, ou limpeza semanal a meio de estadia.',
+          'Próximas limpezas da casa, dia a dia: troca (sai e entra gente no mesmo dia, limpar entre 11h e 16h), saída simples, ou limpeza semanal a meio de estadia. Cada uma diz se a empregada já a confirmou no WhatsApp da Villa (confirmada, pendente ou recusada, com dia e hora).',
         inputSchema: z.object({
           dias: z.number().int().min(1).max(400).optional().describe('Quantos dias para a frente (por omissão 30)'),
         }),

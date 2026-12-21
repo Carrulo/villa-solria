@@ -286,6 +286,10 @@ export function buildUpcomingMessage(
     intro?: string[];
     /** Bullet override per date, e.g. '🆕' for a cleaning that just came in. */
     marks?: Map<string, string>;
+    /** Days she already confirmed (shown with ✅, not asked again). */
+    confirmed?: Set<string>;
+    /** Closing lines, e.g. the request to confirm (cleaning-confirm.ts). */
+    footer?: string[];
   } = {}
 ): string {
   const name = (cleanerName || '').trim();
@@ -314,14 +318,16 @@ export function buildUpcomingMessage(
     }
     const people = u.nextGuests ? ` (entram ${u.nextGuests} pessoas)` : '';
     const bullet = opts.marks?.get(u.cleaning_date) ?? '•';
+    const ok = opts.confirmed?.has(u.cleaning_date) ? ' ✅ _confirmada_' : '';
     lines.push(
       u.isTurn
-        ? `${bullet} ${formatPtDate(u.cleaning_date)} — entra gente no mesmo dia${people}, tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}`
-        : `${bullet} ${formatPtDate(u.cleaning_date)} — sem entrada marcada; se possível pronta até às ${CHECKIN_HOUR} (pode entrar reserva de última hora)`
+        ? `${bullet} ${formatPtDate(u.cleaning_date)} — entra gente no mesmo dia${people}, tem de ficar feita entre as ${CHECKOUT_HOUR} e as ${CHECKIN_HOUR}${ok}`
+        : `${bullet} ${formatPtDate(u.cleaning_date)} — sem entrada marcada; se possível pronta até às ${CHECKIN_HOUR} (pode entrar reserva de última hora)${ok}`
     );
   }
   lines.push('');
   lines.push('_Mando os quartos e as toalhas de cada uma mais perto do dia. Podem aparecer mais reservas._');
+  if (opts.footer?.length) lines.push('', ...opts.footer);
   return lines.join('\n');
 }
 

@@ -13,6 +13,7 @@ import { askMacMini } from '@/lib/whatsapp-status';
 import { findAvailabilityConflict, listOccupiedRanges } from '@/lib/availability';
 import { loadBookingHorizon, priceStay } from '@/lib/pricing';
 import { lisbonToday, loadCleaningSchedule } from '@/lib/cleaning-schedule';
+import { lisbonStamp, loadConfirmations } from '@/lib/cleaning-confirm';
 import { displayGuestName } from '@/lib/cleaning-message';
 import { guideUrl } from '@/lib/guide-url';
 import { MAX_GUESTS } from '@/lib/villa-rooms';
@@ -356,8 +357,9 @@ export async function toolLimpezas(supabase: SupabaseClient, args: { dias?: numb
   const today = lisbonToday();
   const days = Math.min(Math.max(Math.floor(args.dias ?? 30), 1), 400);
   const until = addDays(today, days);
-  const [schedule, midstay] = await Promise.all([
+  const [schedule, confirmations, midstay] = await Promise.all([
     loadCleaningSchedule(supabase, today),
+    loadConfirmations(supabase, today),
     supabase
       .from('cleaning_tasks')
       .select('cleaning_date, guest_name, cleaning_done')
@@ -372,7 +374,19 @@ export async function toolLimpezas(supabase: SupabaseClient, args: { dias?: numb
       const what = c.isTurn
         ? `troca: sai e entra gente no mesmo dia${c.nextGuests ? `, entram ${c.nextGuests} pessoas` : ''}, limpar entre as 11h e as 16h`
         : 'saída, sem entrada nesse dia';
-      return { date: c.cleaning_date, text: `${spokenDate(c.cleaning_date)}: ${what}${c.done ? ' (já feita)' : ''}.` };
+      // Her answer on the Villa WhatsApp (migration 050). No reply text, no phone.
+      const r = confirmations.get(c.cleaning_date);
+      const who = r?.answered_by || 'a empregada';
+      const state = c.done
+        ? ''
+        : r?.status === 'confirmed' && !(r.asked_turn === false && c.isTurn)
+          ? ` Confirmada por ${who} a ${lisbonStamp(r.answered_at!)}.`
+          : r?.status === 'declined'
+            ? ` RECUSADA: ${who} disse a ${lisbonStamp(r.answered_at!)} que não pode.`
+            : r?.asked_at
+              ? ` Confirmação pendente (pedida a ${lisbonStamp(r.asked_at)}).`
+              : ' Confirmação pendente (ainda não pedida).';
+      return { date: c.cleaning_date, text: `${spokenDate(c.cleaning_date)}: ${what}${c.done ? ' (já feita)' : ''}.${state}` };
     });
   for (const m of midstay.data || []) {
     items.push({

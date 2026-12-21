@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase-server';
 import { buildUpcomingMessage, formatPtDate } from '@/lib/cleaning-message';
 import { queueWhatsApp } from '@/lib/whatsapp-outbox';
+import { CONFIRM_FOOTER, confirmedSet, loadConfirmations, markAsked } from '@/lib/cleaning-confirm';
 import { lisbonToday, loadCleanerSettings, loadCleaningSchedule } from '@/lib/cleaning-schedule';
 
 export const dynamic = 'force-dynamic';
@@ -76,7 +77,17 @@ export async function GET(request: Request) {
 
   const { intro, marks } = describeChanges(sent, current, today);
   const upcoming = schedule.filter((c) => !c.done);
-  await queueWhatsApp(cleaner.phone, buildUpcomingMessage(upcoming, cleaner.name, { intro, marks }));
+  // New or changed days (🆕/✏️) must be confirmed again; the rest keep their ✅.
+  const reset = new Set(marks.keys());
+  const confirmations = await loadConfirmations(supabase, today);
+  const confirmed = confirmedSet(upcoming, confirmations);
+  for (const d of reset) confirmed.delete(d);
+  const ask = upcoming.some((u) => !confirmed.has(u.cleaning_date));
+  await queueWhatsApp(
+    cleaner.phone,
+    buildUpcomingMessage(upcoming, cleaner.name, { intro, marks, confirmed, footer: ask ? CONFIRM_FOOTER : undefined })
+  );
+  if (ask) await markAsked(supabase, upcoming, confirmations, reset);
   await save(SENT_KEY, current);
   await supabase.from('settings').delete().eq('key', PENDING_KEY);
   return NextResponse.json({ ok: true, sent: true, intro });
