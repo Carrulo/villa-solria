@@ -71,11 +71,11 @@ export default function FloatingBookCTA() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t('cta')}
-        className={`flex fixed z-40 items-center gap-2 h-12 px-5 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold shadow-lg shadow-accent/30 transition-all bottom-dock left-4 md:left-auto md:right-44 ${
+        className={`flex fixed z-40 items-center gap-2 h-12 px-4 text-sm sm:px-5 sm:text-base rounded-full whitespace-nowrap bg-accent hover:bg-accent-hover text-white font-semibold shadow-lg shadow-accent/30 transition-all bottom-dock left-4 md:left-auto md:right-44 ${
           scrolled ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
         }`}
       >
-        <Calendar size={18} />
+        <Calendar size={18} className="hidden min-[400px]:block" aria-hidden />
         <span>{t('cta')}</span>
       </button>
 

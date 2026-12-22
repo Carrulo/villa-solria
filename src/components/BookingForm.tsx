@@ -35,6 +35,18 @@ function cancellation(checkIn: string) {
   return { kind: 'none' as const, until: null };
 }
 
+const isInternational = (phone: string) => /^\s*(\+|00)/.test(phone);
+
+/** "07700 900123" with the UK chosen → "+44 7700 900123". */
+function fullPhone(typed: string, dial: string, country: string): string {
+  const phone = typed.trim();
+  if (!phone) return '';
+  if (isInternational(phone)) return phone.replace(/^00/, '+');
+  if (!dial) return phone;
+  // Italian numbers keep their leading zero abroad; everyone else drops it.
+  return `${dial} ${country === 'IT' ? phone : phone.replace(/^0/, '')}`;
+}
+
 export default function BookingForm() {
   const t = useTranslations('form');
   const tp = useTranslations('priceBreakdown');
@@ -121,8 +133,7 @@ export default function BookingForm() {
     const cribRequested = formData.get('crib') === 'on';
     const userMessage = (formData.get('message') as string) || '';
     const cribNote = `[${t('cribRequested')}]`;
-    // A dialling code on its own is not a phone number.
-    const phoneValue = phone.trim() === dialOf(country) ? '' : phone.trim();
+    const phoneValue = fullPhone(phone, dialOf(country), country);
 
     try {
       // 1. Create booking (pending). The server prices it again.
@@ -428,10 +439,6 @@ export default function BookingForm() {
               value={country}
               onChange={(e) => {
                 const next = e.target.value;
-                // Swap the dialling code, never a number already typed.
-                if (!phone.trim() || phone.trim() === dialOf(country)) {
-                  setPhone(dialOf(next) ? `${dialOf(next)} ` : '');
-                }
                 setCountry(next);
               }}
               className={FIELD}
@@ -454,15 +461,28 @@ export default function BookingForm() {
             <label htmlFor={`${uid}phone`} className={LABEL}>
               {t('phone')}
             </label>
-            <input
-              id={`${uid}phone`}
-              type="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder={t('phonePlaceholder')}
-              className={FIELD}
-            />
+            {/* The code sits beside the field, not in it: typed over or typed
+                in front of, it used to end up in the wrong place. */}
+            <div className="flex items-stretch gap-2">
+              {dialOf(country) && !isInternational(phone) && (
+                <span
+                  id={`${uid}dial`}
+                  className="flex items-center rounded-xl border border-gray-300 bg-gray-100 px-3 text-base text-gray-700 sm:text-sm"
+                >
+                  {dialOf(country)}
+                </span>
+              )}
+              <input
+                id={`${uid}phone`}
+                type="tel"
+                autoComplete="tel"
+                aria-describedby={dialOf(country) && !isInternational(phone) ? `${uid}dial` : undefined}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={dialOf(country) ? undefined : t('phonePlaceholder')}
+                className={`${FIELD} min-w-0`}
+              />
+            </div>
           </div>
         </div>
 

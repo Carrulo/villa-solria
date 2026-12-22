@@ -14,7 +14,7 @@ export default function WhatsAppButton({ phoneNumber = '351960486962' }: { phone
   return (
     <WhatsAppLink
       phone={phoneNumber}
-      className={`fixed right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-[#0b7a3e] px-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-[#096433] lg:right-6 ${aboveBar}`}
+      className={`fixed right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-[#0b7a3e] px-3.5 sm:px-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-[#096433] lg:right-6 ${aboveBar}`}
     >
       <MessageCircle size={20} aria-hidden />
       {t('label')}
