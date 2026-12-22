@@ -24,12 +24,16 @@ export async function loadBookingHorizon(supabase: SupabaseClient): Promise<stri
     : null;
 }
 
+/** Most dogs the site takes in one booking. */
+export const MAX_PETS = 2;
+
 export interface StayExtras {
   /** Weekly cleanings the guest picked, as dates from the stay's schedule. */
   midStayDates?: string[];
   /** Or just how many (older clients); MAX_SAFE_INTEGER = all of them. */
   midStayCleanings?: number;
-  pet?: boolean;
+  /** How many dogs. The fee is per dog, the deposit per booking. */
+  pets?: number;
 }
 
 export interface StayQuote {
@@ -174,17 +178,19 @@ export async function priceStay(
   const midStayFee = Number(arrivalSeason.mid_stay_cleaning_fee) || 0;
   const midStayTotal = midStayFee > 0 ? midStayDates.length * midStayFee : 0;
 
-  // Dogs: fixed fee plus a refundable damage deposit, both from settings.
+  // Dogs: an extra-cleaning fee each, plus one refundable damage deposit
+  // for the booking, both from settings.
+  const pets = Math.min(MAX_PETS, Math.max(0, Math.floor(extras.pets ?? 0)));
   let petFee = 0;
   let petDeposit = 0;
-  if (extras.pet) {
+  if (pets > 0) {
     const { data: petRows } = await supabase
       .from('settings')
       .select('key, value')
       .in('key', ['pet_fee', 'pet_deposit']);
     for (const row of petRows ?? []) {
       const v = Number(row.value) || 0;
-      if (row.key === 'pet_fee') petFee = v;
+      if (row.key === 'pet_fee') petFee = v * pets;
       if (row.key === 'pet_deposit') petDeposit = v;
     }
   }

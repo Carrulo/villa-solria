@@ -96,7 +96,7 @@
       "checkIn": "Check-in: 4:00 PM (self check-in with digital lock)",
       "checkOut": "Check-out: 10:30 AM",
       "noSmoking": "No smoking",
-      "noPets": "Dogs welcome (€150 fee + €200 refundable deposit)",
+      "noPets": "Dogs welcome (€150 extra cleaning per dog + €200 refundable deposit)",
       "noParties": "No parties or events",
       "maxGuests": "Maximum 6 guests"
     }
@@ -349,7 +349,7 @@
     "q3": "How far is the beach?",
     "a3": "A 700-metre walk (about 5 minutes) takes you to the boat pier across the Ria. The crossing takes ~3 minutes and drops you straight on Cabanas Island beach — golden sand and calm waters, perfect for families.",
     "q4": "Are pets allowed?",
-    "a4": "Yes, dogs are welcome. There is a €150 pet cleaning fee and a €200 damage deposit, refunded after checkout. Just tick \"I'm bringing a dog\" when booking.",
+    "a4": "Yes, dogs are welcome, up to two. There is a €150 extra cleaning fee per dog and a €200 damage deposit per booking, refunded after checkout. Just choose how many dogs you are bringing when you book.",
     "q5": "Does the villa have air conditioning?",
     "a5": "Yes, all bedrooms and the living room have air conditioning.",
     "q6": "How do I get to the villa from the airport?",
@@ -478,13 +478,13 @@
     "midStayCleaning": "Mid-stay cleaning",
     "longStayDiscount": "Long-stay discount",
     "included": "Included",
-    "bringingDog": "I'm bringing a dog",
     "extras": "Extras",
     "midStayTitle": "Mid-stay cleaning",
     "midStayHint": "{price} per cleaning, with fresh bed linen and towels. Pick the weeks; we'll agree the exact day with you.",
     "weekN": "Week {n}",
-    "petHint": "{fee} pet cleaning fee. Plus a {deposit} deposit, which we refund at the end of your stay.",
-    "payNow": "Book and pay {amount}"
+    "petHint": "{fee} extra cleaning per dog. Plus a {deposit} deposit per booking, which we refund at the end of your stay.",
+    "payNow": "Book and pay {amount}",
+    "dogs": "Dogs"
   },
   "host": {
     "title": "Your host",
@@ -536,7 +536,7 @@
     "refundTime": "Refunds go back to the same payment method within 5 to 10 business days.",
     "noDeposit": "No security deposit.",
     "depositDog": "Includes a {amount} deposit for your dog, refunded after checkout.",
-    "touristTax": "Tourist tax: Tavira does not currently charge one.",
+    "touristTax": "Tourist tax: not included in this total. If the municipality charges one, it is paid separately.",
     "payment": "Secure payment through Stripe by card. Apple Pay and Google Pay appear on supported devices."
   },
   "whatsapp": {

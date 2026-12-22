@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase-server';
 import { countryToLanguage } from '@/lib/countries';
 import { findAvailabilityConflict } from '@/lib/availability';
-import { loadBookingHorizon, priceStay } from '@/lib/pricing';
+import { MAX_PETS, loadBookingHorizon, priceStay } from '@/lib/pricing';
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,7 +22,11 @@ export async function POST(request: NextRequest) {
         : body.midStayCleaning === true
           ? Number.MAX_SAFE_INTEGER
           : 0;
-    const hasPet = body.pet === true;
+    // `pet: true` is what pages loaded before the per-dog count still send.
+    const pets: number = Number.isInteger(body.pets) && body.pets > 0 ? body.pets : body.pet === true ? 1 : 0;
+    if (pets > MAX_PETS) {
+      return NextResponse.json({ error: 'Too many pets' }, { status: 400 });
+    }
 
     if (!name || !email || !checkIn || !checkOut || !guests) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -54,7 +58,7 @@ export async function POST(request: NextRequest) {
     const pricing = await priceStay(supabase, checkIn, checkOut, {
       midStayDates: requestedDates,
       midStayCleanings: requestedCleanings,
-      pet: hasPet,
+      pets,
     });
     if (!pricing.ok) {
       if (pricing.error === 'Invalid dates') {
@@ -100,7 +104,7 @@ export async function POST(request: NextRequest) {
         mid_stay_cleanings: q.midStayTotal > 0 ? q.midStayDates.length : 0,
         mid_stay_cleaning_total: q.midStayTotal,
         mid_stay_dates: q.midStayTotal > 0 ? q.midStayDates : null,
-        has_pet: hasPet,
+        has_pet: pets > 0,
         pet_fee: q.petFee,
         pet_deposit: q.petDeposit,
         total_price: q.totalPrice,

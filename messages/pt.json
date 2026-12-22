@@ -96,7 +96,7 @@
       "checkIn": "Check-in: 16:00 (self check-in com fechadura digital)",
       "checkOut": "Check-out: 10:30",
       "noSmoking": "Proibido fumar",
-      "noPets": "Cães aceites (taxa de 150 € + caução reembolsável de 200 €)",
+      "noPets": "Cães aceites (150 € de limpeza extra por cão + caução reembolsável de 200 €)",
       "noParties": "Não são permitidas festas",
       "maxGuests": "Máximo 6 hóspedes"
     }
@@ -349,7 +349,7 @@
     "q3": "A que distância fica a praia?",
     "a3": "A 700 metros (cerca de 5 minutos a pé) chega ao embarcadouro do barco que atravessa a Ria. A travessia demora ~3 minutos e leva-o diretamente à praia da Ilha de Cabanas — areia dourada e águas calmas, ideais para famílias.",
     "q4": "São permitidos animais de estimação?",
-    "a4": "Sim, aceitamos cães. Há uma taxa de limpeza de 150 € e uma caução de 200 € para danos, devolvida depois da saída. Basta assinalar \"Levo um cão\" ao reservar.",
+    "a4": "Sim, aceitamos cães, até dois. Há uma taxa de limpeza extra de 150 € por cão e uma caução de 200 € por reserva para danos, devolvida depois da saída. Basta indicar quantos cães traz ao reservar.",
     "q5": "A moradia tem ar condicionado?",
     "a5": "Sim, todos os quartos e a sala de estar têm ar condicionado.",
     "q6": "Como chego à moradia desde o aeroporto?",
@@ -478,13 +478,13 @@
     "midStayCleaning": "Limpeza intermédia",
     "longStayDiscount": "Desconto estadia longa",
     "included": "Incluída",
-    "bringingDog": "Levo um cão",
     "extras": "Extras",
     "midStayTitle": "Limpeza a meio da estadia",
     "midStayHint": "{price} por limpeza, com troca de roupa de cama e toalhas. Escolha as semanas; o dia exacto é combinado consigo.",
     "weekN": "Semana {n}",
-    "petHint": "Taxa de limpeza de {fee}. Mais uma caução de {deposit}, que lhe devolvemos no fim da estadia.",
-    "payNow": "Reservar e pagar {amount}"
+    "petHint": "{fee} de limpeza extra por cão. Mais uma caução de {deposit} por reserva, que lhe devolvemos no fim da estadia.",
+    "payNow": "Reservar e pagar {amount}",
+    "dogs": "Cães"
   },
   "host": {
     "title": "O seu anfitrião",
@@ -536,7 +536,7 @@
     "refundTime": "O reembolso volta ao mesmo meio de pagamento em 5 a 10 dias úteis.",
     "noDeposit": "Sem caução.",
     "depositDog": "Inclui uma caução de {amount} pelo cão, devolvida depois da saída.",
-    "touristTax": "Taxa turística: Tavira não cobra nenhuma neste momento.",
+    "touristTax": "Taxa turística: não está incluída no total. Se o município a cobrar, é paga à parte.",
     "payment": "Pagamento seguro pela Stripe com cartão ou MB WAY. Apple Pay e Google Pay aparecem nos dispositivos compatíveis."
   },
   "whatsapp": {

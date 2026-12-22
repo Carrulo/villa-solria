@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { describeViolation } from '@/lib/stay-rules';
+import { MAX_PETS } from '@/lib/pricing';
 import { countryOptions } from '@/lib/countries';
 import { addDaysISO, dateLabel, money } from '@/lib/format';
 import AvailabilityCalendar from './AvailabilityCalendar';
@@ -58,7 +59,7 @@ export default function BookingForm() {
   const detailsRef = useRef<HTMLFormElement>(null);
 
   const {
-    range, guests, setGuests, pet, setPet, toggleMidStay, petFee, petDeposit, depositPercent,
+    range, guests, setGuests, pets, setPets, toggleMidStay, petFee, petDeposit, depositPercent,
     seasons, loading: ratesLoading, gbpRate, stay, load,
   } = useBooking();
   useEffect(load, [load]);
@@ -152,7 +153,7 @@ export default function BookingForm() {
           message: cribRequested ? [userMessage, cribNote].filter(Boolean).join('\n\n') : userMessage,
           needsCrib: cribRequested,
           midStayDates: stay.midStayDates,
-          pet,
+          pets,
         }),
       });
       const result = await res.json();
@@ -331,28 +332,34 @@ export default function BookingForm() {
                   )}
 
                   {petFee + petDeposit > 0 && (
-                    <label
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
-                        pet ? 'border-accent bg-accent/5' : 'border-gray-200'
+                    <div
+                      className={`flex items-start gap-3 rounded-xl border p-3.5 transition-colors ${
+                        pets > 0 ? 'border-accent bg-accent/5' : 'border-gray-200'
                       }`}
                     >
                       <PawPrint size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-2 text-gray-900">
-                          <span className="font-medium">{tp('bringingDog')}</span>
-                          {pet && <span>+{eur(petFee + petDeposit)}</span>}
-                        </span>
-                        <span className="block text-xs text-gray-600">
+                      <div className="min-w-0 flex-1">
+                        <label htmlFor={`${uid}pets`} className="flex items-baseline justify-between gap-2 text-gray-900">
+                          <span className="font-medium">{tp('dogs')}</span>
+                          {pets > 0 && <span>+{eur(petFee * pets + petDeposit)}</span>}
+                        </label>
+                        <p className="text-xs text-gray-600">
                           {tp('petHint', { fee: eur(petFee), deposit: eur(petDeposit) })}
-                        </span>
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={pet}
-                        onChange={(e) => setPet(e.target.checked)}
-                        className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-accent"
-                      />
-                    </label>
+                        </p>
+                      </div>
+                      <select
+                        id={`${uid}pets`}
+                        value={pets}
+                        onChange={(e) => setPets(Number(e.target.value))}
+                        className="min-h-11 shrink-0 rounded-xl border border-gray-300 bg-white px-3 text-base"
+                      >
+                        {Array.from({ length: MAX_PETS + 1 }, (_, n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   )}
                 </div>
               )}
@@ -400,7 +407,7 @@ export default function BookingForm() {
             </li>
             <li className="flex gap-3">
               <Lock size={18} className="mt-0.5 shrink-0 text-gray-500" aria-hidden />
-              <span>{pet && petDeposit > 0 ? tb('depositDog', { amount: eur(petDeposit) }) : tb('noDeposit')}</span>
+              <span>{pets > 0 && petDeposit > 0 ? tb('depositDog', { amount: eur(petDeposit) }) : tb('noDeposit')}</span>
             </li>
             <li className="flex gap-3">
               <Landmark size={18} className="mt-0.5 shrink-0 text-gray-500" aria-hidden />

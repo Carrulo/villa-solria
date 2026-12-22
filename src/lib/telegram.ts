@@ -128,6 +128,7 @@ export function buildNewBookingMessage(booking: {
   total_price: number;
   mid_stay_cleanings?: number;
   has_pet?: boolean;
+  pet_fee?: number;
   pet_deposit?: number;
 }): string {
   return [
@@ -142,7 +143,7 @@ export function buildNewBookingMessage(booking: {
     `🌙 ${booking.num_nights} noite${booking.num_nights > 1 ? 's' : ''} · ${booking.num_guests} hóspede${booking.num_guests > 1 ? 's' : ''}`,
     `💰 *${booking.total_price.toFixed(0)}€*`,
     booking.mid_stay_cleanings ? `🧹 ${booking.mid_stay_cleanings} limpeza(s) semanal(is) agendadas` : '',
-    booking.has_pet ? `🐕 Traz animal — caução ${Number(booking.pet_deposit || 0).toFixed(0)}€ a devolver após a saída` : '',
+    booking.has_pet ? `🐕 Traz cão — taxa ${Number(booking.pet_fee || 0).toFixed(0)}€ (por cão), caução ${Number(booking.pet_deposit || 0).toFixed(0)}€ a devolver após a saída` : '',
     '',
     '✅ Pagamento recebido via Stripe',
   ].filter(Boolean).join('\n');

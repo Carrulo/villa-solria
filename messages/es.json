@@ -96,7 +96,7 @@
       "checkIn": "Entrada: 16:00 (auto check-in con cerradura digital)",
       "checkOut": "Salida: 10:30",
       "noSmoking": "Prohibido fumar",
-      "noPets": "Se admiten perros (tasa de 150 € + fianza reembolsable de 200 €)",
+      "noPets": "Se admiten perros (150 € de limpieza extra por perro + fianza reembolsable de 200 €)",
       "noParties": "No se permiten fiestas",
       "maxGuests": "Máximo 6 huéspedes"
     }
@@ -349,7 +349,7 @@
     "q3": "¿A qué distancia está la playa?",
     "a3": "A 700 metros (unos 5 minutos a pie) llega al embarcadero del barco que cruza la Ría. La travesía dura ~3 minutos y le deja directamente en la playa de la Isla de Cabanas — arena dorada y aguas tranquilas, ideales para familias.",
     "q4": "¿Se permiten mascotas?",
-    "a4": "Sí, admitimos perros. Hay una tasa de limpieza de 150 € y una fianza de 200 € por daños, que se devuelve tras la salida. Solo tiene que marcar \"Viajo con un perro\" al reservar.",
+    "a4": "Sí, admitimos perros, hasta dos. Hay una tasa de limpieza extra de 150 € por perro y una fianza de 200 € por reserva para daños, que se devuelve tras la salida. Solo tiene que indicar cuántos perros trae al reservar.",
     "q5": "¿La villa tiene aire acondicionado?",
     "a5": "Sí, todas las habitaciones y el salón tienen aire acondicionado.",
     "q6": "¿Cómo llego a la villa desde el aeropuerto?",
@@ -478,13 +478,13 @@
     "midStayCleaning": "Limpieza intermedia",
     "longStayDiscount": "Descuento estancia larga",
     "included": "Incluida",
-    "bringingDog": "Viajo con un perro",
     "extras": "Extras",
     "midStayTitle": "Limpieza durante la estancia",
     "midStayHint": "{price} por limpieza, con cambio de sábanas y toallas. Elija las semanas; el día exacto lo acordamos con usted.",
     "weekN": "Semana {n}",
-    "petHint": "Tasa de limpieza de {fee}. Más una fianza de {deposit}, que le devolvemos al final de la estancia.",
-    "payNow": "Reservar y pagar {amount}"
+    "petHint": "{fee} de limpieza extra por perro. Más una fianza de {deposit} por reserva, que le devolvemos al final de la estancia.",
+    "payNow": "Reservar y pagar {amount}",
+    "dogs": "Perros"
   },
   "host": {
     "title": "Su anfitrión",
@@ -536,7 +536,7 @@
     "refundTime": "El reembolso vuelve al mismo medio de pago en 5 a 10 días laborables.",
     "noDeposit": "Sin fianza.",
     "depositDog": "Incluye una fianza de {amount} por el perro, que se devuelve tras la salida.",
-    "touristTax": "Tasa turística: Tavira no cobra ninguna en este momento.",
+    "touristTax": "Tasa turística: no está incluida en el total. Si el municipio la cobra, se paga aparte.",
     "payment": "Pago seguro con Stripe mediante tarjeta. Apple Pay y Google Pay aparecen en los dispositivos compatibles."
   },
   "whatsapp": {

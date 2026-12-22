@@ -96,7 +96,7 @@
       "checkIn": "Check-in: 16:00 Uhr (Self Check-in mit digitalem Schloss)",
       "checkOut": "Check-out: 10:30 Uhr",
       "noSmoking": "Rauchen verboten",
-      "noPets": "Hunde willkommen (150 € Gebühr + 200 € erstattbare Kaution)",
+      "noPets": "Hunde willkommen (150 € Zusatzreinigung pro Hund + 200 € erstattbare Kaution)",
       "noParties": "Keine Partys oder Veranstaltungen",
       "maxGuests": "Maximal 6 Gäste"
     }
@@ -349,7 +349,7 @@
     "q3": "Wie weit ist der Strand?",
     "a3": "700 Meter (etwa 5 Minuten zu Fuß) bringen Sie zum Bootsanleger, der über die Ria führt. Die Überfahrt dauert ~3 Minuten und Sie sind direkt am Strand der Insel Cabanas — goldener Sand und ruhiges Wasser, ideal für Familien.",
     "q4": "Sind Haustiere erlaubt?",
-    "a4": "Ja, Hunde sind willkommen. Es fällt eine Reinigungsgebühr von 150 € und eine Schadenskaution von 200 € an, die nach der Abreise erstattet wird. Kreuzen Sie bei der Buchung einfach „Ich bringe einen Hund mit\" an.",
+    "a4": "Ja, Hunde sind willkommen, bis zu zwei. Es fallen 150 € Zusatzreinigung pro Hund und eine Schadenskaution von 200 € pro Buchung an, die nach der Abreise erstattet wird. Geben Sie bei der Buchung einfach an, wie viele Hunde Sie mitbringen.",
     "q5": "Hat die Villa eine Klimaanlage?",
     "a5": "Ja, alle Schlafzimmer und das Wohnzimmer haben eine Klimaanlage.",
     "q6": "Wie komme ich vom Flughafen zur Villa?",
@@ -478,13 +478,13 @@
     "midStayCleaning": "Zwischenreinigung",
     "longStayDiscount": "Langzeitrabatt",
     "included": "Inklusive",
-    "bringingDog": "Ich bringe einen Hund mit",
     "extras": "Extras",
     "midStayTitle": "Zwischenreinigung",
     "midStayHint": "{price} pro Reinigung, mit frischer Bettwäsche und Handtüchern. Wählen Sie die Wochen; den genauen Tag stimmen wir mit Ihnen ab.",
     "weekN": "Woche {n}",
-    "petHint": "{fee} Reinigungsgebühr. Dazu {deposit} Kaution, die wir Ihnen am Ende des Aufenthalts zurückerstatten.",
-    "payNow": "Buchen und {amount} zahlen"
+    "petHint": "{fee} Zusatzreinigung pro Hund. Dazu {deposit} Kaution pro Buchung, die wir Ihnen am Ende des Aufenthalts zurückerstatten.",
+    "payNow": "Buchen und {amount} zahlen",
+    "dogs": "Hunde"
   },
   "host": {
     "title": "Ihr Gastgeber",
@@ -536,7 +536,7 @@
     "refundTime": "Erstattungen gehen in 5 bis 10 Werktagen auf dasselbe Zahlungsmittel zurück.",
     "noDeposit": "Keine Kaution.",
     "depositDog": "Enthält eine Kaution von {amount} für den Hund, die nach der Abreise erstattet wird.",
-    "touristTax": "Kurtaxe: Tavira erhebt derzeit keine.",
+    "touristTax": "Kurtaxe: nicht im Gesamtpreis enthalten. Falls die Gemeinde eine erhebt, wird sie separat bezahlt.",
     "payment": "Sichere Zahlung über Stripe per Karte. Apple Pay und Google Pay erscheinen auf unterstützten Geräten."
   },
   "whatsapp": {

@@ -253,6 +253,7 @@ export async function POST(request: NextRequest) {
         total_price: booking.total_price || 0,
         mid_stay_cleanings: Number(booking.mid_stay_cleanings) || 0,
         has_pet: !!booking.has_pet,
+        pet_fee: Number(booking.pet_fee) || 0,
         pet_deposit: Number(booking.pet_deposit) || 0,
       };
 

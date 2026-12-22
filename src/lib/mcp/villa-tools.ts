@@ -290,7 +290,7 @@ function friendlyLabel(l: string): string {
 
 export async function toolPreco(
   supabase: SupabaseClient,
-  args: { inicio: string; fim: string; pessoas?: number; limpezas_semanais?: number; cao?: boolean }
+  args: { inicio: string; fim: string; pessoas?: number; limpezas_semanais?: number; cao?: boolean; caes?: number }
 ): Promise<string> {
   const { inicio, fim } = args;
   if (!isIsoDate(inicio) || !isIsoDate(fim) || fim <= inicio) {
@@ -307,7 +307,7 @@ export async function toolPreco(
     findAvailabilityConflict(supabase, inicio, fim),
     priceStay(supabase, inicio, fim, {
       midStayCleanings: args.limpezas_semanais && args.limpezas_semanais > 0 ? Math.floor(args.limpezas_semanais) : 0,
-      pet: !!args.cao,
+      pets: args.caes ?? (args.cao ? 1 : 0),
     }),
   ]);
 
@@ -344,7 +344,7 @@ export async function toolPreco(
     lines.push(`Pode pedir até ${q.midStayOffered.length} limpezas semanais a ${euros(q.midStayFee)} cada (não incluídas).`);
   }
   if (q.petFee || q.petDeposit) {
-    lines.push(`Cão: taxa ${euros(q.petFee)} mais caução ${euros(q.petDeposit)} que se devolve (já no total).`);
+    lines.push(`Cão: taxa ${euros(q.petFee)} (por cão) mais caução ${euros(q.petDeposit)} que se devolve (já no total).`);
   }
   if (args.pessoas) lines.push(`O número de pessoas não muda o preço no site.`);
   return [...notes, ...lines].join('\n');

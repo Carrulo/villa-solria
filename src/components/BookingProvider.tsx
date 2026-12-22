@@ -42,9 +42,11 @@ type BookingState = {
   setRange: (range: DateRange) => void;
   guests: number;
   setGuests: (n: number) => void;
-  pet: boolean;
-  setPet: (on: boolean) => void;
+  /** Number of dogs. */
+  pets: number;
+  setPets: (n: number) => void;
   toggleMidStay: (date: string) => void;
+  /** Per dog; the deposit is per booking. */
   petFee: number;
   petDeposit: number;
   /** Share of the total charged at checkout, 100 = all of it. */
@@ -84,7 +86,7 @@ export function seasonFor(seasons: Season[], iso: string): Season | null {
 export default function BookingProvider({ children }: { children: ReactNode }) {
   const [range, setRange] = useState<DateRange>({ checkIn: null, checkOut: null });
   const [guests, setGuests] = useState(2);
-  const [pet, setPet] = useState(false);
+  const [pets, setPets] = useState(0);
   const [midStayPicked, setMidStayPicked] = useState<string[]>([]);
   const [petFee, setPetFee] = useState(0);
   const [petDeposit, setPetDeposit] = useState(0);
@@ -184,7 +186,7 @@ export default function BookingProvider({ children }: { children: ReactNode }) {
         : [];
     const midStayDates = midStayOffered.filter((d) => midStayPicked.includes(d));
     const midStayTotal = midStayDates.length * midStayFee;
-    const petTotal = pet ? petFee + petDeposit : 0;
+    const petTotal = pets > 0 ? petFee * pets + petDeposit : 0;
 
     return {
       nights,
@@ -203,14 +205,14 @@ export default function BookingProvider({ children }: { children: ReactNode }) {
       unpriced,
       violation: arrivalSeason ? checkStayRules(arrivalSeason, checkIn, checkOut, nights) : null,
     };
-  }, [range, seasons, midStayPicked, pet, petFee, petDeposit]);
+  }, [range, seasons, midStayPicked, pets, petFee, petDeposit]);
 
   const value = useMemo<BookingState>(
     () => ({
-      range, setRange, guests, setGuests, pet, setPet, toggleMidStay, petFee, petDeposit,
+      range, setRange, guests, setGuests, pets, setPets, toggleMidStay, petFee, petDeposit,
       depositPercent, seasons, blocked, openUntil, loading, gbpRate, stay, load,
     }),
-    [range, guests, pet, toggleMidStay, petFee, petDeposit, depositPercent, seasons, blocked,
+    [range, guests, pets, toggleMidStay, petFee, petDeposit, depositPercent, seasons, blocked,
       openUntil, loading, gbpRate, stay, load]
   );
 

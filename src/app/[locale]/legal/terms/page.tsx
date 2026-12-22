@@ -92,7 +92,7 @@ function PtTerms() {
       <ul>
         <li>Capacidade máxima: 6 hóspedes</li>
         <li>Proibido fumar em toda a propriedade (interior e exterior)</li>
-        <li>Cães aceites mediante taxa e caução, indicadas antes do pagamento. Outros animais não são permitidos</li>
+        <li>Cães aceites (até dois) mediante taxa por cão e caução, indicadas antes do pagamento. Outros animais não são permitidos</li>
         <li>Não são permitidas festas ou eventos</li>
         <li>Respeitar o silêncio entre as 22:00 e as 08:00</li>
         <li>Manter a propriedade limpa e arrumada</li>
@@ -182,7 +182,7 @@ function EnTerms() {
       <ul>
         <li>Maximum capacity: 6 guests</li>
         <li>No smoking on the entire property</li>
-        <li>Dogs are welcome for a fee and a refundable deposit, both shown before payment. Other pets are not allowed</li>
+        <li>Dogs are welcome (up to two) for a fee per dog and a refundable deposit, both shown before payment. Other pets are not allowed</li>
         <li>No parties or events</li>
         <li>Quiet hours: 10:00 PM to 8:00 AM</li>
         <li>Keep the property clean and tidy</li>
@@ -249,7 +249,7 @@ function EsTerms() {
       <h2>4. Normas de la Casa</h2>
       <ul>
         <li>Capacidad maxima: 6 huespedes</li>
-        <li>Prohibido fumar y hacer fiestas. Se admiten perros con tasa y fianza, indicadas antes del pago</li>
+        <li>Prohibido fumar y hacer fiestas. Se admiten perros (hasta dos) con tasa por perro y fianza, indicadas antes del pago</li>
         <li>Silencio de 22:00 a 08:00</li>
         <li>Check-in desde las 16:00, check-out hasta las 10:30</li>
       </ul>
@@ -299,7 +299,7 @@ function DeTerms() {
       <h2>4. Hausregeln</h2>
       <ul>
         <li>Maximale Kapazitat: 6 Gaste</li>
-        <li>Rauchen und Partys sind nicht gestattet. Hunde sind gegen Gebühr und Kaution willkommen, beides wird vor der Zahlung angezeigt</li>
+        <li>Rauchen und Partys sind nicht gestattet. Hunde (bis zu zwei) sind gegen Gebühr pro Hund und Kaution willkommen, beides wird vor der Zahlung angezeigt</li>
         <li>Ruhezeiten: 22:00 bis 08:00 Uhr</li>
         <li>Check-in ab 16:00 Uhr, Check-out bis 10:30 Uhr</li>
       </ul>
