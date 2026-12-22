@@ -224,29 +224,31 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <JsonLd ratingValue={jsonLdRatingValue} ratingCount={jsonLdRatingCount} lowPrice={jsonLdLowPrice} highPrice={jsonLdHighPrice} seasonCount={seasonCount} />
 
       {/* Hero */}
-      <section className="relative min-h-[85vh] flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-[85vh] flex items-start pt-6 sm:items-center sm:pt-0 justify-center overflow-hidden">
         <ParallaxHero urls={heroCarousel} alt={heroAlt} intervalMs={7000} />
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/70" />
 
         <div className="relative z-10 max-w-4xl mx-auto px-4 text-center">
           <TrustBadges variant="hero" />
 
-          <div className="flex justify-center mb-4">
+          {/* Left out on phones: with the cookie banner open, the booking
+              button has to fit above the WhatsApp pill. */}
+          <div className="hidden sm:flex justify-center mb-4">
             <RecentInterestBadge label={(c) => t('recentInterest', { count: c })} />
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-3 sm:mb-6 leading-tight">
             Villa Solria
           </h1>
-          <p className="text-xl sm:text-2xl text-sand font-light mb-4 [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
+          <p className="text-lg sm:text-2xl text-sand font-light mb-3 sm:mb-4 [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
             {t('tagline')}
           </p>
-          <p className="text-white/90 text-base sm:text-lg max-w-2xl mx-auto mb-6 [text-shadow:0_1px_10px_rgba(0,0,0,0.6)]">
+          <p className="text-white/90 text-base sm:text-lg max-w-2xl mx-auto mb-4 sm:mb-6 [text-shadow:0_1px_10px_rgba(0,0,0,0.6)]">
             {t('subtitle')}
           </p>
 
           {from && (
-            <p className="mb-8 text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
+            <p className="mb-5 sm:mb-8 text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
               <span className="block text-2xl sm:text-3xl font-bold text-sand">
                 {t('fromPrice', {
                   price: money(from.price, locale),
@@ -271,7 +273,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             </Link>
             <Link
               href="/villa"
-              className="px-8 py-4 bg-white/10 text-white font-medium rounded-xl hover:bg-white/20 transition-all backdrop-blur-sm text-base"
+              className="hidden sm:block px-8 py-4 bg-white/10 text-white font-medium rounded-xl hover:bg-white/20 transition-all backdrop-blur-sm text-base"
             >
               {f('title').replace('?', '')}
             </Link>

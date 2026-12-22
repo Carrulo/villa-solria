@@ -94,7 +94,7 @@ export default function FloatingBookCTA() {
             >
               <X size={18} className="text-gray-700" />
             </button>
-            <div className="p-4 md:p-6 -mt-8">
+            <div className="p-4 md:p-6 -mt-1 md:-mt-2">
               <BookingForm />
             </div>
           </div>

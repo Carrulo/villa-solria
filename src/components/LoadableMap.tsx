@@ -36,7 +36,7 @@ export default function LoadableMap() {
         aria-hidden
         className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-full fill-accent text-white drop-shadow-md"
       />
-      <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-3 bg-white/95 p-3">
+      <div className="absolute inset-x-0 bottom-0 flex flex-row-reverse flex-wrap items-center justify-between gap-3 bg-white/95 p-3">
         <p className="min-w-0 flex-1 text-xs text-gray-700">
           {t('mapNote')} Map ©{' '}
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">
