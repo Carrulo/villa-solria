@@ -38,7 +38,7 @@
     "search": "Suchen",
     "fromPrice": "Ab {price}/Nacht im {month}",
     "recentInterest": "{count} haben diese Unterkunft in den letzten 7 Tagen angesehen",
-    "plusCleaning": "+ {fee} Reinigung pro Aufenthalt",
+    "plusCleaning": "+ {fee} Reinigungsgebühr",
     "directTitle": "Direkt beim Eigentümer buchen",
     "directDesc": "Keine Servicegebühren. Ihr Ansprechpartner ist Bruno selbst, vor und während des Aufenthalts."
   },
@@ -363,7 +363,7 @@
     "q10": "Stellen Sie Bettwäsche und Handtücher zur Verfügung?",
     "a10": "Ja, wir stellen Bettwäsche und Badetücher zur Verfügung. Strandtücher sind nicht inklusive — wir empfehlen, eigene mitzubringen.",
     "q11": "Ist die Reinigung im Preis enthalten?",
-    "a11": "Nein. Die Endreinigung kommt einmal pro Aufenthalt hinzu: {fee} für den größten Teil des Jahres und {highFee} in der Hochsaison. Sie ist im Gesamtbetrag vor der Zahlung enthalten. Ab 14 Nächten können Sie wöchentliche Reinigungen hinzubuchen."
+    "a11": "Nein. Die Endreinigung kostet {fee} pro Aufenthalt, zu jeder Saison gleich. Sie ist im Gesamtbetrag vor der Zahlung enthalten. Ab 14 Nächten können Sie wöchentliche Reinigungen hinzubuchen."
   },
   "reviews": {
     "title": "Bewertungen",

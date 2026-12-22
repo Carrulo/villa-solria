@@ -38,7 +38,7 @@
     "search": "Buscar",
     "fromPrice": "Desde {price}/noche en {month}",
     "recentInterest": "{count} vieron esta propiedad en los últimos 7 días",
-    "plusCleaning": "+ {fee} de limpieza por estancia",
+    "plusCleaning": "+ {fee} de tasa de limpieza",
     "directTitle": "Reserve directamente con el dueño",
     "directDesc": "Sin tasas de servicio. Lo trata todo con Bruno, antes y durante la estancia."
   },
@@ -363,7 +363,7 @@
     "q10": "¿Proporcionan ropa de cama y toallas?",
     "a10": "Sí, proporcionamos ropa de cama y toallas de baño. Las toallas de playa no están incluidas — recomendamos traer las suyas.",
     "q11": "¿La limpieza está incluida en el precio?",
-    "a11": "No. La limpieza final se suma una vez por estancia: {fee} la mayor parte del año y {highFee} en temporada alta. Aparece en el total antes de pagar. En estancias de 14 noches o más puede añadir limpiezas semanales."
+    "a11": "No. La limpieza final cuesta {fee} por estancia, el mismo importe en todas las temporadas. Aparece en el total antes de pagar. En estancias de 14 noches o más puede añadir limpiezas semanales."
   },
   "reviews": {
     "title": "Opiniones",

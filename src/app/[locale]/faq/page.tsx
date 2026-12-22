@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import FaqList from '@/components/FaqList';
 import { money } from '@/lib/format';
+import { CLEANING_FEE } from '@/lib/cleaning-fee';
 import { pageMetadata } from '@/lib/seo';
 import { createServerClient } from '@/lib/supabase-server';
 
@@ -25,17 +26,14 @@ export default async function FaqPage({ params }: Props) {
   const { data } = await createServerClient()
     .from('seasons')
     .select('cleaning_fee')
-    .gte('start_date', new Date().toISOString().slice(0, 10));
-  const fees = (data || []).map((s) => Number(s.cleaning_fee)).filter((n) => n > 0);
+    .gte('end_date', new Date().toISOString().slice(0, 10))
+    .order('start_date')
+    .limit(1);
+  const cleaningFee = Number(data?.[0]?.cleaning_fee) || CLEANING_FEE;
 
-  const faqs = ORDER.filter((n) => n !== 11 || fees.length > 0).map((n) => ({
+  const faqs = ORDER.map((n) => ({
     question: t(`q${n}`),
-    answer: t(
-      `a${n}`,
-      n === 11
-        ? { fee: money(Math.min(...fees), locale), highFee: money(Math.max(...fees), locale) }
-        : undefined
-    ),
+    answer: t(`a${n}`, n === 11 ? { fee: money(cleaningFee, locale) } : undefined),
   }));
 
   const jsonLd = {

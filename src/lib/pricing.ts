@@ -3,6 +3,7 @@
 // Until 2026-11-29 it lived inline in the booking route; a second copy for
 // the assistant would have drifted the first time a season rule changed.
 
+import { CLEANING_FEE } from '@/lib/cleaning-fee';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkStayRules, describeViolation, type StayRuleViolation } from './stay-rules';
 import { midStayCleaningDates, offersMidStayCleaning } from './mid-stay';
@@ -143,7 +144,7 @@ export async function priceStay(
     return { ok: false, error: 'Stay rules not met', reason: describeViolation(violation), violation };
   }
 
-  const cleaningFee = arrivalSeason.cleaning_fee || 50;
+  const cleaningFee = arrivalSeason.cleaning_fee || CLEANING_FEE;
   const weeklyDiscount = arrivalSeason.weekly_discount || 0;
   const biweeklyDiscount = arrivalSeason.biweekly_discount || 0;
   const monthlyDiscount = arrivalSeason.monthly_discount || 0;

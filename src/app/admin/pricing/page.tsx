@@ -1,5 +1,6 @@
 'use client';
 
+import { CLEANING_FEE } from '@/lib/cleaning-fee';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Season } from '@/lib/supabase';
@@ -18,7 +19,7 @@ const emptySeason: Omit<Season, 'id' | 'created_at'> = {
   price_per_night: 0,
   min_nights: 2,
   allowed_checkin_days: ALL_DAYS,
-  cleaning_fee: 50,
+  cleaning_fee: CLEANING_FEE,
   weekly_discount: 10,
   biweekly_discount: 15,
   monthly_discount: 25,

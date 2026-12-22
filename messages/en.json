@@ -38,7 +38,7 @@
     "search": "Search",
     "fromPrice": "From {price}/night in {month}",
     "recentInterest": "{count} viewed this property in the last 7 days",
-    "plusCleaning": "+ {fee} cleaning per stay",
+    "plusCleaning": "+ {fee} cleaning fee",
     "directTitle": "Book direct with the owner",
     "directDesc": "No service fees. You deal with Bruno himself, before and during your stay."
   },
@@ -363,7 +363,7 @@
     "q10": "Do you provide bed linen and towels?",
     "a10": "Yes, we provide bed linen and bath towels. Beach towels are not included — we recommend bringing your own.",
     "q11": "Is cleaning included in the price?",
-    "a11": "No. The final cleaning is added once per stay: {fee} for most of the year and {highFee} in high season. It is in the total you see before paying. For stays of 14 nights or more you can add weekly cleanings."
+    "a11": "No. The final cleaning is {fee} per stay, the same in every season. It is in the total you see before paying. For stays of 14 nights or more you can add weekly cleanings."
   },
   "reviews": {
     "title": "Reviews",
