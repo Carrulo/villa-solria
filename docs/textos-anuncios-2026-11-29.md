@@ -34,7 +34,6 @@ Moradia T3 em duplex, com jardim e deck virados para a Ria Formosa, em Cabanas d
 **Bom saber**
 - O jardim **não é vedado** (importante se trouxer cão).
 - Cães aceites, com taxa.
-- A piscina do hotel vizinho é uma cortesia, só para maiores de 14 anos, com pulseira na receção.
 - Uma câmara exterior na entrada (porta e fachada). Nenhuma no interior.
 - Silêncio depois das 23h.
 
@@ -64,7 +63,6 @@ A two-storey, 3-bedroom townhouse with a garden and deck facing the Ria Formosa 
 **Good to know**
 - The garden is **not fenced** (worth knowing if you bring a dog).
 - Dogs welcome, fee applies.
-- The neighbouring hotel's pool is a courtesy, over-14s only, wristband at reception.
 - One exterior camera at the entrance (front door and façade), video only, kept 7 days. No cameras inside.
 - Quiet hours after 11 pm.
 
