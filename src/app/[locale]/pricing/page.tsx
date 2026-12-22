@@ -3,8 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import { getChannelRatings } from '@/lib/channel-ratings';
 import {
   Calendar,
-  CalendarDays,
-  CalendarCheck,
   Star,
   Shield,
   Clock,
@@ -12,13 +10,15 @@ import {
   BadgePercent,
   MapPin,
   Users,
-  BedDouble,
   Info,
+  Sparkles,
 } from 'lucide-react';
 import BookingForm from '@/components/BookingForm';
 import MobileBookingBar from '@/components/MobileBookingBar';
 import { createServerClient } from '@/lib/supabase-server';
 import type { Season } from '@/lib/supabase';
+import { dateLabel, money } from '@/lib/format';
+import { getFromPrice } from '@/lib/from-price';
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -126,12 +126,8 @@ export default async function PricingPage({ params }: Props) {
   );
   const hasSeasons = rawSeasons.length > 0;
 
-  const activeSeason = rawSeasons.find(
-    (s) => today >= s.start_date && today <= s.end_date
-  );
-  const currentPrice = activeSeason?.price_per_night
-    ?? (hasSeasons ? Math.min(...rawSeasons.map((s) => s.price_per_night)) : 90);
-  const startingPrice = currentPrice;
+  const from = await getFromPrice();
+  const fromMonth = from ? dateLabel(from.month, locale, { month: 'long' }) : '';
 
   // Build display set: group seasons by unique price (not index), show up to 3 tiers
   type DisplaySeason = {
@@ -140,18 +136,13 @@ export default async function PricingPage({ params }: Props) {
     period: string;
     price: number;
     minNights: number;
+    cleaningFee: number;
+    saturdayOnly: boolean;
     tier: SeasonTier;
     isActive: boolean;
   };
 
-  // Fixed season labels for display (translated keys)
-  const tierLabels: Record<SeasonTier, string> = {
-    low: t('lowSeason'),
-    mid: t('midSeason'),
-    high: t('highSeason'),
-  };
-
-  let displaySeasons: DisplaySeason[] = [];
+  const displaySeasons: DisplaySeason[] = [];
   if (hasSeasons) {
     // Show ALL seasons individually with their real names
     const sorted = [...rawSeasons].sort((a, b) => {
@@ -188,41 +179,16 @@ export default async function PricingPage({ params }: Props) {
         name: translatedName,
         period,
         price: s.price_per_night,
-        minNights: s.min_nights || 1,
+        minNights: s.enforce_stay_rules === false ? 1 : s.min_nights || 1,
+        cleaningFee: Number(s.cleaning_fee) || 0,
+        saturdayOnly:
+          s.enforce_stay_rules !== false &&
+          (s.allowed_checkin_days?.length ?? 7) > 0 &&
+          (s.allowed_checkin_days?.length ?? 7) < 7,
         tier,
         isActive: isSeasonActive(s),
       });
     });
-  } else {
-    displaySeasons = [
-      {
-        id: 'fallback-low',
-        name: t('lowSeason'),
-        period: t('lowSeasonPeriod'),
-        price: 90,
-        minNights: 1,
-        tier: 'low',
-        isActive: false,
-      },
-      {
-        id: 'fallback-mid',
-        name: t('midSeason'),
-        period: t('midSeasonPeriod'),
-        price: 130,
-        minNights: 3,
-        tier: 'mid',
-        isActive: false,
-      },
-      {
-        id: 'fallback-high',
-        name: t('highSeason'),
-        period: t('highSeasonPeriod'),
-        price: 210,
-        minNights: 7,
-        tier: 'high',
-        isActive: false,
-      },
-    ];
   }
 
   const tierColors: Record<SeasonTier, { dot: string; text: string; bg: string }> = {
@@ -231,36 +197,13 @@ export default async function PricingPage({ params }: Props) {
     high: { dot: 'bg-red-400', text: 'text-red-700', bg: 'bg-red-50' },
   };
 
-  // Long-stay discounts read from the active season (fallback to first season, then to 10/15/25)
-  const discountSource = activeSeason ?? rawSeasons[0];
-  const longStayDiscounts = [
-    {
-      nights: '7+',
-      percent: discountSource?.weekly_discount ?? 10,
-      label: t('discount7Title'),
-      desc: t('discount7Desc'),
-      cleaning: false,
-    },
-    {
-      nights: '14+',
-      percent: discountSource?.biweekly_discount ?? 15,
-      label: t('discount14Title'),
-      desc: t('discount14Desc'),
-      cleaning: true,
-    },
-    {
-      nights: '28+',
-      percent: discountSource?.monthly_discount ?? 25,
-      label: t('discount28Title'),
-      desc: t('discount28Desc'),
-      cleaning: true,
-    },
-  ].filter((d) => d.percent > 0);
-
-  const maxDiscountPercent = longStayDiscounts.reduce(
-    (max, d) => (d.percent > max ? d.percent : max),
-    0,
-  );
+  const maxDiscountPercent = from
+    ? Math.max(
+        Number(from.season.weekly_discount) || 0,
+        Number(from.season.biweekly_discount) || 0,
+        Number(from.season.monthly_discount) || 0
+      )
+    : 0;
 
   return (
     <div className="pb-24 lg:pb-12">
@@ -271,12 +214,19 @@ export default async function PricingPage({ params }: Props) {
             {t('brand')}
           </p>
           <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-1">
-            {t('startingAt')}{' '}
-            <span className="text-accent">{startingPrice}&euro;</span>
-            <span className="text-gray-400 text-xl sm:text-2xl font-medium">
-              {t('perNight')}
-            </span>
+            {from ? (
+              <>
+                {t('startingIn', { month: fromMonth })}{' '}
+                <span className="text-accent">{money(from.price, locale)}</span>
+                <span className="text-gray-500 text-xl sm:text-2xl font-medium">{t('perNight')}</span>
+              </>
+            ) : (
+              t('title')
+            )}
           </h1>
+          {from && from.cleaningFee > 0 && (
+            <p className="text-gray-600">{t('cleaningFee', { fee: money(from.cleaningFee, locale) })}</p>
+          )}
           {maxDiscountPercent > 0 && (
             <a
               href="#booking-form-section"
@@ -336,7 +286,7 @@ export default async function PricingPage({ params }: Props) {
             <h2 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-1">
               {t('pricingTableTitle')}
             </h2>
-            <p className="text-gray-500 text-sm">{t('pricingTableSubtitle')}</p>
+            <p className="text-gray-600 text-sm">{t('pricingTableSubtitle')}</p>
           </div>
 
           {/* Season cards - horizontal scroll carousel */}
@@ -349,7 +299,7 @@ export default async function PricingPage({ params }: Props) {
                   ? t('minNightsShort', { count: season.minNights })
                   : t('minNightsShortPlural', { count: season.minNights });
               const checkInLabel =
-                season.tier === 'high' ? t('checkInSaturday') : t('checkInFlexible');
+                season.saturdayOnly ? t('checkInSaturday') : t('checkInFlexible');
 
               return (
                 <div
@@ -370,7 +320,7 @@ export default async function PricingPage({ params }: Props) {
                     <h3 className="font-semibold text-gray-900 text-sm">{season.name}</h3>
                   </div>
                   <div className="mb-3">
-                    <span className="text-3xl font-bold text-gray-900">{season.price}&euro;</span>
+                    <span className="text-3xl font-bold text-gray-900">{money(season.price, locale)}</span>
                     <span className="text-gray-400 text-sm ml-1">{t('perNight')}</span>
                   </div>
                   <p className={`text-xs ${colors.text} ${colors.bg} rounded-md px-2 py-1 inline-block mb-3`}>
@@ -384,6 +334,10 @@ export default async function PricingPage({ params }: Props) {
                     <div className="flex items-center gap-1.5">
                       <Clock size={12} className="text-gray-400" />
                       <span>{checkInLabel}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles size={12} className="text-gray-400" />
+                      <span>{t('cleaningFee', { fee: money(season.cleaningFee, locale) })}</span>
                     </div>
                   </div>
                 </div>
@@ -426,7 +380,9 @@ export default async function PricingPage({ params }: Props) {
       </section>
 
       {/* ---- STICKY MOBILE BOOK BAR ---- */}
-      <MobileBookingBar startingPrice={startingPrice} />
+      {from && (
+        <MobileBookingBar price={from.price} cleaningFee={from.cleaningFee} month={from.month} />
+      )}
     </div>
   );
 }

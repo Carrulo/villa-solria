@@ -25,6 +25,7 @@ export default function RotatingImage({
   className = 'object-cover',
 }: Props) {
   const [idx, setIdx] = useState(0);
+  const [loaded, setLoaded] = useState(1);
 
   useEffect(() => {
     if (urls.length < 2) return;
@@ -32,12 +33,20 @@ export default function RotatingImage({
     const start = () => {
       timer = setInterval(() => {
         if (document.visibilityState === 'visible') {
-          setIdx((i) => (i + 1) % urls.length);
+          setIdx((i) => {
+            const next = (i + 1) % urls.length;
+            setLoaded((n) => Math.max(n, Math.min(urls.length, next + 2)));
+            return next;
+          });
         }
       }, intervalMs);
     };
     start();
-    return () => clearInterval(timer);
+    const warmUp = setTimeout(() => setLoaded((n) => Math.max(n, 2)), intervalMs / 2);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(warmUp);
+    };
   }, [urls, intervalMs]);
 
   if (urls.length === 0) return null;
@@ -55,17 +64,19 @@ export default function RotatingImage({
 
   return (
     <>
-      {urls.map((url, i) => (
+      {/* Only what has been shown plus the next one: a phone should not
+          download a whole carousel to see its first photo. */}
+      {urls.slice(0, loaded).map((url, i) => (
         <Image
           key={url}
           src={url}
-          alt={alt}
+          alt={i === idx ? alt : ''}
           fill
           sizes={sizes}
           className={`${className} transition-opacity duration-1000 ${
             i === idx ? 'opacity-100' : 'opacity-0'
           }`}
-          priority={i === 0}
+          preload={i === 0}
         />
       ))}
     </>

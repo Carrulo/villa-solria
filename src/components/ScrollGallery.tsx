@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import Image from 'next/image';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import Lightbox from './Lightbox';
 
 type Photo = { src: string; alt: string };
 
@@ -67,23 +67,6 @@ export default function ScrollGallery({ photos, variant = 'feature' }: Props) {
     [photos.length],
   );
 
-  // Keyboard nav + body scroll lock while lightbox is open.
-  useEffect(() => {
-    if (active === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-      if (e.key === 'ArrowRight') next();
-      if (e.key === 'ArrowLeft') prev();
-    };
-    window.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [active, close, next, prev]);
-
   return (
     <>
       <div
@@ -104,7 +87,7 @@ export default function ScrollGallery({ photos, variant = 'feature' }: Props) {
               data-reveal
               onClick={() => setActive(i)}
               style={{ transitionDelay: `${Math.min(i * 60, 360)}ms` }}
-              className={`group relative overflow-hidden rounded-2xl cursor-zoom-in opacity-0 translate-y-6 [&.visible]:opacity-100 [&.visible]:translate-y-0 transition-[opacity,transform] duration-700 ease-out ${
+              className={`group relative overflow-hidden rounded-2xl bg-gray-200 cursor-zoom-in opacity-0 translate-y-6 [&.visible]:opacity-100 [&.visible]:translate-y-0 transition-[opacity,transform] duration-700 ease-out ${
                 featured
                   ? variant === 'area'
                     ? 'col-span-2 lg:row-span-2 aspect-[4/3] lg:aspect-auto'
@@ -123,59 +106,16 @@ export default function ScrollGallery({ photos, variant = 'feature' }: Props) {
                     : '(max-width: 1024px) 50vw, 25vw'
                 }
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2.5 pt-8 text-left text-xs font-medium text-white sm:text-sm">
+                {p.alt}
+              </span>
             </button>
           );
         })}
       </div>
 
       {active !== null && (
-        <div
-          className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
-          onClick={close}
-        >
-          <button
-            onClick={close}
-            aria-label="Close"
-            className="absolute top-5 right-5 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10"
-          >
-            <X size={22} />
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              prev();
-            }}
-            aria-label="Previous"
-            className="absolute left-3 lg:left-6 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10"
-          >
-            <ChevronLeft size={28} />
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              next();
-            }}
-            aria-label="Next"
-            className="absolute right-3 lg:right-6 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10"
-          >
-            <ChevronRight size={28} />
-          </button>
-          <div
-            className="relative w-full h-full max-w-6xl max-h-[88vh] flex items-center justify-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={photos[active].src}
-              alt={photos[active].alt}
-              className="max-w-full max-h-full object-contain rounded-xl"
-            />
-          </div>
-          <p className="absolute bottom-6 left-0 right-0 text-center text-white/70 text-sm font-medium">
-            {photos[active].alt} · {active + 1}/{photos.length}
-          </p>
-        </div>
+        <Lightbox photo={photos[active]} index={active} total={photos.length} onClose={close} onNext={next} onPrev={prev} />
       )}
     </>
   );

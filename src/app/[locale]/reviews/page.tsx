@@ -1,10 +1,11 @@
 import { pageMetadata } from '@/lib/seo';
-import { useTranslations } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { getChannelRatings } from '@/lib/channel-ratings';
 import { Star } from 'lucide-react';
 import ReviewCard from '@/components/ReviewCard';
 import { createServerClient } from '@/lib/supabase-server';
+import { localizedCountry } from '@/lib/countries';
+import { reviewForLocale } from '@/lib/reviews';
 import type { Review } from '@/lib/supabase';
 
 type Props = {
@@ -33,19 +34,16 @@ export default async function ReviewsPage({ params }: Props) {
   // that the site has always shown. These used to vanish as soon as the
   // table held a single row — the first review a guest left on the site
   // would have replaced all three.
-  type ShownReview = { name: string; country: string; text: string; rating: string; source?: string; verifiedLabel?: string };
-  const fromDb: ShownReview[] = ((dbReviews || []) as Review[]).map((r) => ({
-    name: r.guest_name,
-    country: r.guest_country,
-    text: r.comment,
-    rating: String(r.rating),
-    source: r.source,
-    verifiedLabel: r.verified ? t('verifiedStay') : undefined,
-  }));
-  const fallback: ShownReview[] = [
-    { name: t('review1Name'), country: t('review1Country'), text: t('review1Text'), rating: t('review1Rating') },
-    { name: t('review2Name'), country: t('review2Country'), text: t('review2Text'), rating: t('review2Rating') },
-    { name: t('review3Name'), country: t('review3Country'), text: t('review3Text'), rating: t('review3Rating') },
+  const labels = { verified: t('verifiedStay'), translated: t('translated') };
+  const fromDb = ((dbReviews || []) as Review[]).map((r) => reviewForLocale(r, locale, labels));
+  const country = (text: string) => {
+    const c = localizedCountry(text, locale);
+    return { country: c.name, flag: c.flag };
+  };
+  const fallback = [
+    { name: t('review1Name'), ...country(t('review1Country')), text: t('review1Text'), rating: t('review1Rating') },
+    { name: t('review2Name'), ...country(t('review2Country')), text: t('review2Text'), rating: t('review2Rating') },
+    { name: t('review3Name'), ...country(t('review3Country')), text: t('review3Text'), rating: t('review3Rating') },
   ];
   const reviews = [...fromDb, ...fallback.filter((f) => !fromDb.some((d) => d.name === f.name))];
 

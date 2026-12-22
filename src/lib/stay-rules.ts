@@ -25,18 +25,51 @@ export function weekdayOf(iso: string): number {
   return new Date(Date.UTC(y, (m || 1) - 1, d || 1)).getUTCDay();
 }
 
-const WEEKDAY_NAMES = [
-  'domingo',
-  'segunda',
-  'terça',
-  'quarta',
-  'quinta',
-  'sexta',
-  'sábado',
-];
+type Lang = 'pt' | 'en' | 'es' | 'de';
 
-export function weekdayName(day: number): string {
-  return WEEKDAY_NAMES[day] ?? String(day);
+const WEEKDAY_NAMES: Record<Lang, string[]> = {
+  pt: ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  es: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
+  de: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'],
+};
+
+const REASONS: Record<
+  Lang,
+  { or: string; min: (n: number, got: number) => string; in: (d: string, got: string) => string; out: (d: string, got: string) => string }
+> = {
+  pt: {
+    or: ' ou ',
+    min: (n, got) => `Esta época exige um mínimo de ${n} noite${n === 1 ? '' : 's'} (pediu ${got}).`,
+    in: (d, got) => `Nesta época a entrada é só ao ${d} (pediu ${got}).`,
+    out: (d, got) => `Nesta época a saída é só ao ${d} (pediu ${got}).`,
+  },
+  en: {
+    or: ' or ',
+    min: (n, got) => `These dates need a stay of at least ${n} night${n === 1 ? '' : 's'} (you picked ${got}).`,
+    in: (d, got) => `In this season arrivals are on ${d} only (you picked ${got}).`,
+    out: (d, got) => `In this season departures are on ${d} only (you picked ${got}).`,
+  },
+  es: {
+    or: ' o ',
+    min: (n, got) => `Estas fechas exigen un mínimo de ${n} noche${n === 1 ? '' : 's'} (ha elegido ${got}).`,
+    in: (d, got) => `En esta temporada la entrada es solo en ${d} (ha elegido ${got}).`,
+    out: (d, got) => `En esta temporada la salida es solo en ${d} (ha elegido ${got}).`,
+  },
+  de: {
+    or: ' oder ',
+    min: (n, got) => `Für diese Daten gilt ein Mindestaufenthalt von ${n} ${n === 1 ? 'Nacht' : 'Nächten'} (gewählt: ${got}).`,
+    in: (d, got) => `In dieser Saison ist die Anreise nur am ${d} möglich (gewählt: ${got}).`,
+    out: (d, got) => `In dieser Saison ist die Abreise nur am ${d} möglich (gewählt: ${got}).`,
+  },
+};
+
+function lang(locale: string): Lang {
+  return locale in REASONS ? (locale as Lang) : 'en';
+}
+
+export function weekdayName(day: number, locale = 'pt'): string {
+  return WEEKDAY_NAMES[lang(locale)][day] ?? String(day);
 }
 
 /**
@@ -81,16 +114,11 @@ export function checkStayRules(
   return null;
 }
 
-/** Human-readable reason, for the API response and the form. */
-export function describeViolation(v: StayRuleViolation): string {
-  if (v.code === 'min_nights') {
-    return `Esta época exige um mínimo de ${v.required} noite${
-      v.required === 1 ? '' : 's'
-    } (pediu ${v.got}).`;
-  }
-  const days = v.allowed.map(weekdayName).join(' ou ');
-  if (v.code === 'checkin_day') {
-    return `Nesta época a entrada é só ao ${days} (pediu ${weekdayName(v.got)}).`;
-  }
-  return `Nesta época a saída é só ao ${days} (pediu ${weekdayName(v.got)}).`;
+/** Human-readable reason. Portuguese unless a guest's language is given. */
+export function describeViolation(v: StayRuleViolation, locale = 'pt'): string {
+  const r = REASONS[lang(locale)];
+  if (v.code === 'min_nights') return r.min(v.required, v.got);
+  const days = v.allowed.map((d) => weekdayName(d, locale)).join(r.or);
+  const got = weekdayName(v.got, locale);
+  return v.code === 'checkin_day' ? r.in(days, got) : r.out(days, got);
 }

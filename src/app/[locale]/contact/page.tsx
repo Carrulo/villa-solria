@@ -1,6 +1,7 @@
 import { pageMetadata } from '@/lib/seo';
 import { getTranslations } from 'next-intl/server';
 import { Mail, Phone, MapPin, MessageCircle, Clock } from 'lucide-react';
+import WhatsAppLink from '@/components/WhatsAppLink';
 import ContactForm from '@/components/ContactForm';
 import { createServerClient } from '@/lib/supabase-server';
 
@@ -46,11 +47,6 @@ export default async function ContactPage({ params }: Props) {
   const address2 = settings.address_line2 || '8800-591 Tavira, Portugal';
 
   const phoneTel = sanitizePhone(phone);
-  const whatsappNumber = sanitizePhone(whatsapp).replace(/^\+/, '');
-  const whatsappLink = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-    "Hello, I'm interested in Villa Solria",
-  )}`;
-
   return (
     <div className="py-12 lg:py-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -62,10 +58,8 @@ export default async function ContactPage({ params }: Props) {
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 max-w-5xl mx-auto">
           {/* Contact Info */}
           <div className="lg:col-span-2 space-y-4">
-            <a
-              href={whatsappLink}
-              target="_blank"
-              rel="noopener noreferrer"
+            <WhatsAppLink
+              phone={whatsapp}
               className="flex items-center gap-4 bg-whatsapp/10 rounded-2xl p-5 hover:bg-whatsapp/15 transition-colors"
             >
               <div className="w-12 h-12 bg-whatsapp rounded-xl flex items-center justify-center">
@@ -75,7 +69,7 @@ export default async function ContactPage({ params }: Props) {
                 <p className="font-semibold text-gray-900 text-sm">{t('whatsapp')}</p>
                 <p className="text-gray-500 text-xs">{whatsapp}</p>
               </div>
-            </a>
+            </WhatsAppLink>
 
             <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
               <div className="flex items-center gap-4 mb-4">

@@ -31,6 +31,8 @@ export interface Review {
   guest_country: string;
   rating: number;
   comment: string;
+  /** Original language in `lang`, then one entry per translation. */
+  translations?: Record<string, string> | null;
   source: string;
   visible: boolean;
   /** Left by the guest through the booking's private link. */
@@ -111,6 +113,8 @@ export interface Photo {
   filename: string;
   storage_path: string;
   alt_text: string;
+  /** Key into messages → gallery.captions; alt_text is Portuguese only. */
+  caption_key?: string | null;
   category: string; // 'hero' | 'bedroom' | 'living' | 'kitchen' | 'bathroom' | 'outdoor' | 'view' | 'general'
   sort_order: number;
   is_hero: boolean;

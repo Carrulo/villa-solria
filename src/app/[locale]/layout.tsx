@@ -9,6 +9,7 @@ import type { FooterSettings } from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
 import FloatingBookCTA from '@/components/FloatingBookCTA';
 import SmoothScroll from '@/components/SmoothScroll';
+import BookingProvider from '@/components/BookingProvider';
 import CookieConsent from '@/components/CookieConsent';
 import Analytics from '@/components/Analytics';
 import { Analytics as VercelAnalytics } from '@vercel/analytics/next';
@@ -89,7 +90,7 @@ export async function generateMetadata({ params }: Props) {
       title: t('title'),
       description: t('description'),
       type: 'website',
-      locale: locale === 'pt' ? 'pt_PT' : locale === 'en' ? 'en_US' : locale === 'es' ? 'es_ES' : 'de_DE',
+      locale: locale === 'pt' ? 'pt_PT' : locale === 'en' ? 'en_GB' : locale === 'es' ? 'es_ES' : 'de_DE',
       siteName: 'Villa Solria',
       images: [
         {
@@ -136,9 +137,10 @@ export default async function LocaleLayout({ children, params }: Props) {
   const footerSettings = await getFooterSettings();
 
   return (
-    <html lang={locale} className="h-full antialiased">
+    <html lang={locale} data-scroll-behavior="smooth" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <NextIntlClientProvider locale={locale} messages={messages}>
+          <BookingProvider>
           <SmoothScroll />
           <Header />
           <main className="flex-1 pt-16 lg:pt-20">{children}</main>
@@ -146,6 +148,7 @@ export default async function LocaleLayout({ children, params }: Props) {
           <WhatsAppButton phoneNumber={footerSettings.whatsapp} />
           <FloatingBookCTA />
           <CookieConsent />
+          </BookingProvider>
           <Analytics />
           {/* Vercel Analytics — cookieless, GDPR-compliant, no consent needed */}
           <VercelAnalytics />

@@ -4,7 +4,7 @@ import Image from 'next/image';
 import ParallaxHero from '@/components/ParallaxHero';
 import ScrollGallery from '@/components/ScrollGallery';
 import Reveal from '@/components/Reveal';
-import { BedDouble, Users, Waves, Umbrella, Star, ArrowRight, BadgePercent, Clock, MessageCircle } from 'lucide-react';
+import { BedDouble, Waves, Umbrella, Star, ArrowRight, Clock, MessageCircle } from 'lucide-react';
 import ReviewCard from '@/components/ReviewCard';
 import { getChannelRatings } from '@/lib/channel-ratings';
 import EmailCapture from '@/components/EmailCapture';
@@ -15,6 +15,12 @@ import { createServerClient } from '@/lib/supabase-server';
 import type { Review, Photo } from '@/lib/supabase';
 import { getPhotoUrl } from '@/lib/supabase';
 import { pageMetadata } from '@/lib/seo';
+import WhatsAppLink from '@/components/WhatsAppLink';
+import { localizedCountry } from '@/lib/countries';
+import { dateLabel, money } from '@/lib/format';
+import { getFromPrice } from '@/lib/from-price';
+import { photoCaption, pickPreview } from '@/lib/photos';
+import { reviewForLocale } from '@/lib/reviews';
 
 function JsonLd({
   ratingValue,
@@ -76,7 +82,7 @@ function JsonLd({
     ],
     checkinTime: '16:00',
     checkoutTime: '10:30',
-    petsAllowed: false,
+    petsAllowed: true,
     tourBookingPage: 'https://villasolria.com/pricing',
     identifier: {
       '@type': 'PropertyValue',
@@ -143,19 +149,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   // DB reviews first, topped up with the translated Booking ones — a single
   // review left on the site must not push the other three off the homepage.
+  const country = (text: string) => {
+    const c = localizedCountry(text, locale);
+    return { country: c.name, flag: c.flag };
+  };
   const fallbackReviews = [
-    { name: r('review1Name'), country: r('review1Country'), text: r('review1Text'), rating: r('review1Rating') },
-    { name: r('review2Name'), country: r('review2Country'), text: r('review2Text'), rating: r('review2Rating') },
-    { name: r('review3Name'), country: r('review3Country'), text: r('review3Text'), rating: r('review3Rating') },
+    { name: r('review1Name'), ...country(r('review1Country')), text: r('review1Text'), rating: r('review1Rating') },
+    { name: r('review2Name'), ...country(r('review2Country')), text: r('review2Text'), rating: r('review2Rating') },
+    { name: r('review3Name'), ...country(r('review3Country')), text: r('review3Text'), rating: r('review3Rating') },
   ];
-  const dbShown = ((dbReviews || []) as Review[]).map((rv) => ({
-    name: rv.guest_name,
-    country: rv.guest_country,
-    text: rv.comment,
-    rating: String(rv.rating),
-    source: rv.source,
-    verifiedLabel: rv.verified ? r('verifiedStay') : undefined,
-  }));
+  const labels = { verified: r('verifiedStay'), translated: r('translated') };
+  const dbShown = ((dbReviews || []) as Review[]).map((rv) => reviewForLocale(rv, locale, labels));
   const reviews = [
     ...dbShown,
     ...fallbackReviews.filter((f) => !dbShown.some((d) => d.name === f.name)),
@@ -167,38 +171,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const jsonLdRatingValue = score;
   const jsonLdRatingCount = String(bookingScore?.count ?? 3);
 
-  // Fetch current season price (active today) — fallback to lowest
+  const from = await getFromPrice();
   const { data: seasonsData } = await supabase
     .from('seasons')
-    .select('price_per_night, start_date, end_date')
-    .order('price_per_night', { ascending: true });
-
-  const today = new Date().toISOString().slice(0, 10);
-  const activeSeason = (seasonsData || []).find(
-    (s: { start_date: string; end_date: string }) => today >= s.start_date && today <= s.end_date
-  );
-  const lowestPrice = activeSeason?.price_per_night
-    ? Math.round(Number(activeSeason.price_per_night))
-    : seasonsData?.[0]?.price_per_night
-      ? Math.round(Number(seasonsData[0].price_per_night))
-      : null;
+    .select('price_per_night')
+    .gte('end_date', new Date().toISOString().slice(0, 10));
 
   // Compute price range across all seasons for JSON-LD
   const allPrices = (seasonsData || []).map((s: { price_per_night: number }) => Math.round(Number(s.price_per_night)));
   const jsonLdLowPrice = allPrices.length > 0 ? String(Math.min(...allPrices)) : null;
   const jsonLdHighPrice = allPrices.length > 0 ? String(Math.max(...allPrices)) : null;
   const seasonCount = allPrices.length;
-
-  // Fetch savings percentage from settings
-  const { data: savingsRow } = await supabase
-    .from('settings')
-    .select('value')
-    .eq('key', 'direct_booking_savings_percent')
-    .limit(1);
-
-  const savingsPercent = savingsRow?.[0]?.value
-    ? String(savingsRow[0].value)
-    : '20';
 
   // Fetch WhatsApp number from settings
   const { data: whatsappRow } = await supabase
@@ -207,7 +190,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     .eq('key', 'whatsapp_number')
     .limit(1);
 
-  const whatsappNumber = (whatsappRow?.[0]?.value as string || '+351 960486962').replace(/[^\d]/g, '');
+  const whatsappNumber = (whatsappRow?.[0]?.value as string) || '+351 960486962';
 
   // Fetch photos from Supabase
   const { data: dbPhotos } = await supabase
@@ -230,29 +213,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     for (const u of viewPhotoUrls) if (!urls.includes(u)) urls.push(u);
     return urls.length > 0 ? urls : ['/images/property/hero-ria-formosa.jpg'];
   })();
-  const heroAlt = heroPhoto?.alt_text || 'Vistas Villa Solria - Cabanas de Tavira - Algarve';
-
-  const previewPhotos =
-    allPhotos.length > 0
-      ? allPhotos
-          .filter((p) => !p.is_hero && p.category !== 'area')
-          .slice(0, 9)
-          .map((p) => ({ src: getPhotoUrl(p), alt: p.alt_text || p.filename }))
-      : [
-          { src: '/images/property/aerial-view.jpg', alt: 'Aerial View' },
-          { src: '/images/property/living-room.jpg', alt: 'Living Room' },
-          { src: '/images/property/bedroom-master.jpg', alt: 'Master Bedroom' },
-          { src: '/images/property/bedroom-twin.jpg', alt: 'Twin Bedroom' },
-          { src: '/images/property/kitchen.jpg', alt: 'Kitchen' },
-          { src: '/images/property/bathroom.jpg', alt: 'Bathroom' },
-          { src: '/images/property/terrace-view.jpg', alt: 'Terrace View' },
-          { src: '/images/property/garden.jpg', alt: 'Garden' },
-        ];
-
-  const areaPhotos = allPhotos
-    .filter((p) => p.category === 'area' && p.is_visible !== false)
-    .slice(0, 9)
-    .map((p) => ({ src: getPhotoUrl(p), alt: p.alt_text || p.filename }));
+  const g = await getTranslations({ locale, namespace: 'gallery' });
+  const toTile = (p: Photo) => ({ src: getPhotoUrl(p), alt: photoCaption(p, g as never) });
+  const heroAlt = g('captions.aerial');
+  const previewPhotos = pickPreview(allPhotos, 9).map(toTile);
+  const areaPhotos = allPhotos.filter((p) => p.category === 'area').slice(0, 9).map(toTile);
 
   return (
     <>
@@ -280,17 +245,21 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             {t('subtitle')}
           </p>
 
-          {lowestPrice && (
-            <p className="text-2xl sm:text-3xl font-bold text-sand mb-3 [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
-              {t('fromPrice', { price: String(lowestPrice) })}
+          {from && (
+            <p className="mb-8 text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
+              <span className="block text-2xl sm:text-3xl font-bold text-sand">
+                {t('fromPrice', {
+                  price: money(from.price, locale),
+                  month: dateLabel(from.month, locale, { month: 'long' }),
+                })}
+              </span>
+              {from.cleaningFee > 0 && (
+                <span className="mt-1 block text-base">
+                  {t('plusCleaning', { fee: money(from.cleaningFee, locale) })}
+                </span>
+              )}
             </p>
           )}
-          {/* The site is the cheapest channel; say so where the price is
-              read, not only in the banner further down the page. */}
-          <p className="inline-flex items-center gap-2 mb-8 px-4 py-1.5 rounded-full bg-emerald-600/90 text-white text-sm sm:text-base font-medium shadow-lg">
-            <BadgePercent size={18} aria-hidden />
-            {t('saveBanner', { percent: savingsPercent })}
-          </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
@@ -398,27 +367,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </div>
       </section>
 
-      {/* Direct Booking Savings Banner — moved below the visual sell so the
-          'save 20%' message hits AFTER the visitor wants the place. */}
-      <section className="py-8 lg:py-10">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <Reveal direction="scale" className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 p-6 sm:p-8 text-center shadow-lg">
-            <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxIiBmaWxsPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMDUpIi8+PC9zdmc+')] opacity-50" />
-            <div className="relative z-10">
-              <div className="inline-flex items-center gap-2 mb-3">
-                <BadgePercent size={24} className="text-white" />
-                <span className="text-sm font-medium text-white/80 uppercase tracking-wider">
-                  {t('saveCompare')}
-                </span>
-              </div>
-              <h3 className="text-2xl sm:text-3xl font-bold text-white mb-2">
-                {t('saveBanner', { percent: savingsPercent })}
-              </h3>
-              <p className="text-white/80 text-base sm:text-lg max-w-xl mx-auto">
-                {t('saveBannerDesc')}
-              </p>
-            </div>
-          </Reveal>
+      <section className="px-4 pb-4">
+        <div className="mx-auto max-w-3xl text-center">
+          <h2 className="text-xl font-bold text-gray-900 lg:text-2xl">{t('directTitle')}</h2>
+          <p className="mt-2 text-gray-600">{t('directDesc')}</p>
         </div>
       </section>
 
@@ -483,20 +435,18 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
                 {/* Social proof — listings on the major OTAs (no link out: pure trust signal) */}
                 <div className="mb-6">
                   <p className="text-xs uppercase tracking-wider text-gray-400 mb-2">
-                    {host('listedOn') || 'Também listados em'}
+                    {host('listedOn')}
                   </p>
                   <TrustBadges variant="compact" align="start" />
                 </div>
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                  <a
-                    href={`https://wa.me/${whatsappNumber}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <WhatsAppLink
+                    phone={whatsappNumber}
                     className="inline-flex items-center gap-2 px-6 py-3 bg-accent text-white font-semibold rounded-xl hover:bg-accent-hover transition-all shadow-sm text-sm"
                   >
                     <MessageCircle size={18} />
                     {host('contact')}
-                  </a>
+                  </WhatsAppLink>
                   <a
                     href="https://www.facebook.com/VillaSolria/"
                     target="_blank"

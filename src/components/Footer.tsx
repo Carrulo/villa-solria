@@ -56,17 +56,17 @@ export default function Footer({ settings: overrides }: FooterProps) {
               {s.address2}
             </p>
             <p className="text-sand text-sm font-medium">{t('license')}</p>
-            <p className="text-gray-400 text-xs mt-1">NIF 224113178</p>
+            <p className="text-white/70 text-xs mt-1">NIF 224113178</p>
             <p className="text-white/70 text-sm mt-3">
               <a href="tel:+351960486962" className="hover:text-sand transition-colors">
                 +351 960 486 962
               </a>
             </p>
-            <p className="text-gray-400 text-[10px]">(custo da chamada para a rede fixa nacional)</p>
+            <p className="text-white/70 text-xs">{t('callCost')}</p>
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4 text-white/90">Links</h4>
+            <h4 className="font-semibold mb-4 text-white/90">{t('links')}</h4>
             <ul className="space-y-2">
               {[
                 { href: '/villa' as const, label: nav('villa') },
@@ -79,7 +79,7 @@ export default function Footer({ settings: overrides }: FooterProps) {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-white/60 text-sm hover:text-white transition-colors"
+                    className="text-white/80 text-sm hover:text-white transition-colors"
                   >
                     {link.label}
                   </Link>
@@ -91,19 +91,19 @@ export default function Footer({ settings: overrides }: FooterProps) {
           <div>
             <h4 className="font-semibold mb-4 text-white/90">{nav('contact')}</h4>
             <ul className="space-y-3">
-              <li className="flex items-center gap-2 text-white/60 text-sm">
+              <li className="flex items-center gap-2 text-white/80 text-sm">
                 <Mail size={16} />
                 <a href={`mailto:${s.email}`} className="hover:text-white transition-colors">
                   {s.email}
                 </a>
               </li>
-              <li className="flex items-center gap-2 text-white/60 text-sm">
+              <li className="flex items-center gap-2 text-white/80 text-sm">
                 <Phone size={16} />
                 <a href={phoneHref} className="hover:text-white transition-colors">
                   {s.phone}
                 </a>
               </li>
-              <li className="flex items-start gap-2 text-white/60 text-sm">
+              <li className="flex items-start gap-2 text-white/80 text-sm">
                 <MapPin size={16} className="mt-0.5 shrink-0" />
                 <span>{s.address2}</span>
               </li>
@@ -111,7 +111,7 @@ export default function Footer({ settings: overrides }: FooterProps) {
           </div>
 
           <div>
-            <h4 className="font-semibold mb-4 text-white/90">Legal</h4>
+            <h4 className="font-semibold mb-4 text-white/90">{t('legal')}</h4>
             <ul className="space-y-2">
               <li>
                 {s.complaintsUrl ? (
@@ -119,18 +119,18 @@ export default function Footer({ settings: overrides }: FooterProps) {
                     href={s.complaintsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-white/60 text-sm hover:text-white transition-colors"
+                    className="text-white/80 text-sm hover:text-white transition-colors"
                   >
                     {t('complaints')}
                   </a>
                 ) : (
-                  <span className="text-white/60 text-sm">{t('complaints')}</span>
+                  <span className="text-white/80 text-sm">{t('complaints')}</span>
                 )}
               </li>
               <li>
                 <Link
                   href={'/legal/privacy' as never}
-                  className="text-white/60 text-sm hover:text-white transition-colors"
+                  className="text-white/80 text-sm hover:text-white transition-colors"
                 >
                   {t('privacy')}
                 </Link>
@@ -138,7 +138,7 @@ export default function Footer({ settings: overrides }: FooterProps) {
               <li>
                 <Link
                   href={'/legal/terms' as never}
-                  className="text-white/60 text-sm hover:text-white transition-colors"
+                  className="text-white/80 text-sm hover:text-white transition-colors"
                 >
                   {t('terms')}
                 </Link>
@@ -151,7 +151,7 @@ export default function Footer({ settings: overrides }: FooterProps) {
         </div>
 
         <div className="border-t border-white/10 mt-10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-white/40 text-sm order-2 sm:order-1">
+          <p className="text-white/70 text-sm order-2 sm:order-1">
             &copy; {new Date().getFullYear()} Villa Solria. {t('rights')}.
           </p>
           <a
@@ -183,7 +183,7 @@ function CookieManageButton({ label, onClick }: { label: string; onClick: () => 
   return (
     <button
       onClick={onClick}
-      className="text-white/60 text-sm hover:text-white transition-colors text-left"
+      className="text-white/80 text-sm hover:text-white transition-colors text-left"
     >
       {label}
     </button>

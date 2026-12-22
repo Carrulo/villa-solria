@@ -2,15 +2,26 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { Calendar, X } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { dateLabel, money } from '@/lib/format';
 import BookingForm from './BookingForm';
+import { useBooking } from './BookingProvider';
 
 type Props = {
-  startingPrice: number;
+  price: number;
+  cleaningFee: number;
+  /** First day of the month the price belongs to. */
+  month: string;
 };
 
-export default function MobileBookingBar({ startingPrice }: Props) {
+export default function MobileBookingBar({ price, cleaningFee, month }: Props) {
   const t = useTranslations('pricing');
+  const tc = useTranslations('calendar');
+  const th = useTranslations('hero');
+  const tg = useTranslations('gallery');
+  const locale = useLocale();
+  const { stay } = useBooking();
+  const quoted = stay && !stay.unpriced && !stay.violation ? stay : null;
   const [visible, setVisible] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -48,14 +59,23 @@ export default function MobileBookingBar({ startingPrice }: Props) {
     <>
       {/* Sticky bottom bar */}
       {visible && !drawerOpen && (
-        <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 backdrop-blur border-t border-gray-200 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+        <div className="fixed bottom-(--dock,0px) inset-x-0 z-40 lg:hidden bg-white/95 backdrop-blur border-t border-gray-200 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
           <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
             <div className="min-w-0">
-              <p className="text-xs text-gray-500 leading-tight">{t('startingAt')}</p>
-              <p className="text-lg font-bold text-gray-900 leading-tight">
-                {startingPrice}&euro;
-                <span className="text-xs font-normal text-gray-500">{t('perNight')}</span>
+              <p className="text-xs text-gray-600 leading-tight">
+                {quoted
+                  ? tc('nightsCount', { count: quoted.nights })
+                  : t('startingIn', { month: dateLabel(month, locale, { month: 'long' }) })}
               </p>
+              <p className="text-lg font-bold text-gray-900 leading-tight">
+                {money(quoted ? quoted.total : price, locale)}
+                {!quoted && <span className="text-xs font-normal text-gray-600">{t('perNight')}</span>}
+              </p>
+              {!quoted && cleaningFee > 0 && (
+                <p className="text-xs text-gray-600 leading-tight">
+                  {th('plusCleaning', { fee: money(cleaningFee, locale) })}
+                </p>
+              )}
             </div>
             <button
               onClick={openDrawer}
@@ -84,14 +104,15 @@ export default function MobileBookingBar({ startingPrice }: Props) {
               <h3 className="text-lg font-bold text-gray-900">{t('reserveNow')}</h3>
               <button
                 onClick={closeDrawer}
-                className="p-2 -mr-2 rounded-full hover:bg-gray-100 transition-colors"
+                aria-label={tg('close')}
+                className="flex h-11 w-11 items-center justify-center -mr-2 rounded-full hover:bg-gray-100 transition-colors"
               >
                 <X size={22} className="text-gray-500" />
               </button>
             </div>
 
             {/* Scrollable form content */}
-            <div className="flex-1 overflow-y-auto px-5 py-5">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-5">
               <BookingForm />
             </div>
           </div>

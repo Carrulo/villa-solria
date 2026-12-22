@@ -1,6 +1,7 @@
 import { pageMetadata } from '@/lib/seo';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
+import LoadableMap from '@/components/LoadableMap';
 import { MapPin, Umbrella, Building2, Plane, Palmtree, UtensilsCrossed, Bike, Landmark } from 'lucide-react';
 import { supabase, getPhotoUrl, type Photo } from '@/lib/supabase';
 
@@ -37,6 +38,7 @@ async function getLocationHeroUrl(): Promise<string> {
 
 export default async function LocationPage() {
   const t = await getTranslations('location');
+  const tg = await getTranslations('gallery');
   const heroUrl = await getLocationHeroUrl();
 
   const distances = [
@@ -59,7 +61,7 @@ export default async function LocationPage() {
       <div className="relative h-[35vh] lg:h-[45vh] w-full">
         <Image
           src={heroUrl}
-          alt="Villa Solria area"
+          alt={tg('captions.aerial')}
           fill
           priority
           className="object-cover"
@@ -79,17 +81,7 @@ export default async function LocationPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
           <div className="lg:col-span-2">
             <div className="rounded-2xl overflow-hidden shadow-sm border border-gray-100">
-              <iframe
-                src="https://maps.google.com/maps?q=37.1317,-7.6100&t=&z=17&ie=UTF8&iwloc=&output=embed"
-                width="100%"
-                height="400"
-                style={{ border: 0 }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="w-full"
-                title="Villa Solria — Cabanas de Tavira"
-              />
+              <LoadableMap />
             </div>
           </div>
 

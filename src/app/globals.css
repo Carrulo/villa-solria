@@ -55,3 +55,17 @@ html {
   display: none;
 }
 
+
+/* --dock is the height of whatever is pinned to the bottom edge (the cookie
+   banner sets it), so floating buttons sit above it instead of under it. */
+@utility bottom-dock {
+  bottom: calc(var(--dock, 0px) + 1.25rem);
+}
+@utility bottom-dock-bar {
+  bottom: calc(var(--dock, 0px) + 6.25rem);
+}
+@media (min-width: 64rem) {
+  .bottom-dock-bar {
+    bottom: calc(var(--dock, 0px) + 1.25rem);
+  }
+}

@@ -41,7 +41,7 @@ export default function TermsPage() {
           {t('termsTitle')}
         </h1>
         <p className="text-sm text-gray-400 mb-10">
-          {t('lastUpdated')}: 2026-04-06
+          {t('lastUpdated')}: 2026-12-22
         </p>
 
         <div className="prose prose-gray max-w-none prose-headings:text-gray-900 prose-p:text-gray-600 prose-li:text-gray-600 prose-a:text-accent hover:prose-a:text-accent-hover prose-h2:text-xl prose-h2:mt-8 prose-h2:mb-4 prose-h3:text-lg prose-h3:mt-6 prose-h3:mb-3">
@@ -92,7 +92,7 @@ function PtTerms() {
       <ul>
         <li>Capacidade máxima: 6 hóspedes</li>
         <li>Proibido fumar em toda a propriedade (interior e exterior)</li>
-        <li>Não são permitidos animais de estimação</li>
+        <li>Cães aceites mediante taxa e caução, indicadas antes do pagamento. Outros animais não são permitidos</li>
         <li>Não são permitidas festas ou eventos</li>
         <li>Respeitar o silêncio entre as 22:00 e as 08:00</li>
         <li>Manter a propriedade limpa e arrumada</li>
@@ -121,9 +121,9 @@ function PtTerms() {
         <li>Produtos básicos de higiene</li>
         <li>Wi-Fi gratuito</li>
         <li>Estacionamento gratuito</li>
-        <li>Limpeza final</li>
         <li>Consumos de água, eletricidade e gás</li>
       </ul>
+      <p>A limpeza final não está incluída: ver ponto 2.</p>
 
       <h2>9. Lei Aplicável e Foro Competente</h2>
       <p>
@@ -182,7 +182,7 @@ function EnTerms() {
       <ul>
         <li>Maximum capacity: 6 guests</li>
         <li>No smoking on the entire property</li>
-        <li>No pets allowed</li>
+        <li>Dogs are welcome for a fee and a refundable deposit, both shown before payment. Other pets are not allowed</li>
         <li>No parties or events</li>
         <li>Quiet hours: 10:00 PM to 8:00 AM</li>
         <li>Keep the property clean and tidy</li>
@@ -205,7 +205,7 @@ function EnTerms() {
       </ul>
 
       <h2>8. Included Services</h2>
-      <p>The booking price includes bed linen, bath towels (beach towels not provided), basic toiletries, free Wi-Fi, free parking, final cleaning, and utility consumption.</p>
+      <p>The booking price includes bed linen, bath towels (beach towels not provided), basic toiletries, free Wi-Fi, free parking and utility consumption. The final cleaning is not included: see section 2.</p>
 
       <h2>9. Applicable Law</h2>
       <p>These terms are governed by Portuguese law. The courts of Tavira shall have exclusive jurisdiction.</p>
@@ -249,7 +249,7 @@ function EsTerms() {
       <h2>4. Normas de la Casa</h2>
       <ul>
         <li>Capacidad maxima: 6 huespedes</li>
-        <li>Prohibido fumar, mascotas y fiestas</li>
+        <li>Prohibido fumar y hacer fiestas. Se admiten perros con tasa y fianza, indicadas antes del pago</li>
         <li>Silencio de 22:00 a 08:00</li>
         <li>Check-in desde las 16:00, check-out hasta las 10:30</li>
       </ul>
@@ -299,7 +299,7 @@ function DeTerms() {
       <h2>4. Hausregeln</h2>
       <ul>
         <li>Maximale Kapazitat: 6 Gaste</li>
-        <li>Rauchen, Haustiere und Partys sind nicht gestattet</li>
+        <li>Rauchen und Partys sind nicht gestattet. Hunde sind gegen Gebühr und Kaution willkommen, beides wird vor der Zahlung angezeigt</li>
         <li>Ruhezeiten: 22:00 bis 08:00 Uhr</li>
         <li>Check-in ab 16:00 Uhr, Check-out bis 10:30 Uhr</li>
       </ul>

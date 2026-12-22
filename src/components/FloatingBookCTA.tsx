@@ -16,6 +16,7 @@ import BookingForm from './BookingForm';
  */
 export default function FloatingBookCTA() {
   const t = useTranslations('hero');
+  const tg = useTranslations('gallery');
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -70,7 +71,7 @@ export default function FloatingBookCTA() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t('cta')}
-        className={`flex fixed z-40 items-center gap-2 px-5 py-3 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold shadow-lg shadow-accent/30 transition-all bottom-5 left-4 md:bottom-6 md:left-auto md:right-24 ${
+        className={`flex fixed z-40 items-center gap-2 h-12 px-5 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold shadow-lg shadow-accent/30 transition-all bottom-dock left-4 md:left-auto md:right-44 ${
           scrolled ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
         }`}
       >
@@ -82,18 +83,18 @@ export default function FloatingBookCTA() {
       {open && (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)}>
           <div
-            className="relative w-full max-w-2xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto bg-white rounded-t-3xl md:rounded-3xl shadow-2xl"
+            className="relative w-full max-w-2xl max-h-[95vh] md:max-h-[90vh] overflow-y-auto overscroll-contain bg-white rounded-t-3xl md:rounded-3xl shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close"
-              className="sticky top-3 ml-auto mr-3 z-10 w-9 h-9 rounded-full bg-white/90 hover:bg-gray-100 flex items-center justify-center shadow border border-gray-200"
+              aria-label={tg('close')}
+              className="sticky top-3 ml-auto mr-3 z-10 w-11 h-11 rounded-full bg-white/90 hover:bg-gray-100 flex items-center justify-center shadow border border-gray-200"
             >
               <X size={18} className="text-gray-700" />
             </button>
-            <div className="p-4 md:p-6 -mt-9">
+            <div className="p-4 md:p-6 -mt-8">
               <BookingForm />
             </div>
           </div>

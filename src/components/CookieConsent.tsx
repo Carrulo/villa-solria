@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { Cookie, X } from 'lucide-react';
 
 interface CookiePreferences {
   necessary: boolean;
@@ -93,39 +92,69 @@ export default function CookieConsent() {
     handleClose();
   };
 
+  // Tell the rest of the page how tall the banner is, so the booking bar and
+  // the WhatsApp button move up instead of hiding behind it.
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const box = boxRef.current;
+    if (!visible || !box) return;
+    const sync = () => root.style.setProperty('--dock', `${box.offsetHeight}px`);
+    const observer = new ResizeObserver(sync);
+    observer.observe(box);
+    sync();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--dock');
+    };
+  }, [visible]);
+
   if (!visible) return null;
 
+  // Accepting and refusing get the same button: neither is the "right" one.
+  const choice =
+    'min-h-11 flex-1 whitespace-nowrap rounded-lg bg-white px-3 text-sm font-semibold text-gray-900 transition-colors hover:bg-gray-200 sm:flex-none sm:px-5';
+
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 p-4 sm:p-6 animate-slide-up">
-      <div className="max-w-2xl mx-auto bg-gray-900/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-white/10">
-        <div className="p-5 sm:p-6">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-4 mb-3">
-            <div className="flex items-center gap-2.5">
-              <Cookie size={20} className="text-sand shrink-0" />
-              <h3 className="font-semibold text-base">{t('title')}</h3>
-            </div>
-            <button
-              onClick={rejectAll}
-              className="text-white/40 hover:text-white/70 transition-colors"
-              aria-label="Close"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <p className="text-white/60 text-sm leading-relaxed mb-5">
-            {t('description')}
+    <div
+      ref={boxRef}
+      role="region"
+      aria-label={t('title')}
+      className="fixed inset-x-0 bottom-0 z-60 max-h-[80vh] overflow-y-auto bg-gray-900 px-4 py-3 text-white"
+    >
+      <div className="mx-auto max-w-5xl">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+          <p className="flex-1 text-xs leading-relaxed text-gray-200 sm:text-sm">
+            {t('description')}{' '}
+            {!showCustomize && (
+              <button
+                type="button"
+                onClick={() => setShowCustomize(true)}
+                className="font-medium text-white underline underline-offset-2"
+              >
+                {t('customize')}
+              </button>
+            )}
           </p>
-
+          {!showCustomize && (
+            <div className="flex gap-2">
+              <button type="button" onClick={rejectAll} className={choice}>
+                {t('rejectAll')}
+              </button>
+              <button type="button" onClick={acceptAll} className={choice}>
+                {t('acceptAll')}
+              </button>
+            </div>
+          )}
+        </div>
           {/* Customize panel */}
           {showCustomize && (
-            <div className="space-y-3 mb-5 border-t border-white/10 pt-4">
+            <div className="space-y-3 mt-3 mb-3 border-t border-white/10 pt-4">
               {/* Necessary - always on */}
               <label className="flex items-center justify-between">
                 <div>
                   <span className="text-sm font-medium">{t('necessary')}</span>
-                  <p className="text-xs text-white/40 mt-0.5">{t('necessaryDesc')}</p>
+                  <p className="text-xs text-gray-300 mt-0.5">{t('necessaryDesc')}</p>
                 </div>
                 <div className="relative">
                   <input type="checkbox" checked disabled className="sr-only peer" />
@@ -138,7 +167,7 @@ export default function CookieConsent() {
               <label className="flex items-center justify-between cursor-pointer group">
                 <div>
                   <span className="text-sm font-medium">{t('analytics')}</span>
-                  <p className="text-xs text-white/40 mt-0.5">{t('analyticsDesc')}</p>
+                  <p className="text-xs text-gray-300 mt-0.5">{t('analyticsDesc')}</p>
                 </div>
                 <button
                   type="button"
@@ -161,7 +190,7 @@ export default function CookieConsent() {
               <label className="flex items-center justify-between cursor-pointer group">
                 <div>
                   <span className="text-sm font-medium">{t('marketing')}</span>
-                  <p className="text-xs text-white/40 mt-0.5">{t('marketingDesc')}</p>
+                  <p className="text-xs text-gray-300 mt-0.5">{t('marketingDesc')}</p>
                 </div>
                 <button
                   type="button"
@@ -182,56 +211,12 @@ export default function CookieConsent() {
             </div>
           )}
 
-          {/* Action buttons */}
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            {showCustomize ? (
-              <button
-                onClick={saveCustom}
-                className="flex-1 bg-sand hover:bg-sand-light text-gray-900 font-medium text-sm py-2.5 px-4 rounded-xl transition-colors"
-              >
-                {t('save')}
-              </button>
-            ) : (
-              <>
-                <button
-                  onClick={acceptAll}
-                  className="flex-1 bg-sand hover:bg-sand-light text-gray-900 font-medium text-sm py-2.5 px-4 rounded-xl transition-colors"
-                >
-                  {t('acceptAll')}
-                </button>
-                <button
-                  onClick={rejectAll}
-                  className="flex-1 bg-white/10 hover:bg-white/20 text-white font-medium text-sm py-2.5 px-4 rounded-xl transition-colors"
-                >
-                  {t('rejectAll')}
-                </button>
-                <button
-                  onClick={() => setShowCustomize(true)}
-                  className="flex-1 bg-transparent hover:bg-white/10 text-white/70 hover:text-white font-medium text-sm py-2.5 px-4 rounded-xl transition-colors border border-white/20"
-                >
-                  {t('customize')}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+          {showCustomize && (
+            <button type="button" onClick={saveCustom} className={choice}>
+              {t('save')}
+            </button>
+          )}
       </div>
-
-      <style jsx>{`
-        @keyframes slide-up {
-          from {
-            transform: translateY(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateY(0);
-            opacity: 1;
-          }
-        }
-        .animate-slide-up {
-          animation: slide-up 0.4s ease-out;
-        }
-      `}</style>
     </div>
   );
 }

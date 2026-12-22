@@ -36,11 +36,11 @@
     "checkOut": "Check-out",
     "guests": "Guests",
     "search": "Search",
-    "fromPrice": "From {price}€/night",
-    "saveBanner": "Book direct and save up to {percent}%",
-    "saveBannerDesc": "No service fees — pay less than on Airbnb or Booking.com",
-    "saveCompare": "vs third-party platforms",
-    "recentInterest": "{count} viewed this property in the last 7 days"
+    "fromPrice": "From {price}/night in {month}",
+    "recentInterest": "{count} viewed this property in the last 7 days",
+    "plusCleaning": "+ {fee} cleaning per stay",
+    "directTitle": "Book direct with the owner",
+    "directDesc": "No service fees. You deal with Bruno himself, before and during your stay."
   },
   "features": {
     "title": "Why Villa Solria?",
@@ -64,7 +64,7 @@
   "villa": {
     "title": "The Villa",
     "subtitle": "A 3-bedroom villa over the Ria Formosa, for groups and multi-generational families",
-    "description": "Imagine waking slowly in the master bedroom, opening the balcony doors and finding the Ria Formosa stretched out in front of you. The tide moving slowly, the light changing, flamingos passing in the distance. Go down to the deck for the first coffee, the same view still keeping you company.\n\nAround lunchtime, walk a few steps down to the edge of the ria and catch the boat that takes you to the Island Beach in just minutes. White sand, no crowds, water that looks like a pool. Return at the end of the afternoon — BBQ in the garden, table set, the ria now at sunset.\n\nA 3-bedroom villa on two floors, with a balcony in the master bedroom over the ria, a garden with BBQ and a deck with outdoor seating. Full kitchen, living room with fireplace, two bathrooms.\n\nDesigned for groups of friends, two couples, multi-generational families or work retreats. For those who prefer space and quiet.",
+    "description": "Imagine waking slowly in the master bedroom, opening the balcony doors and finding the Ria Formosa stretched out in front of you. The tide moving slowly, the light changing, flamingos passing in the distance. Go down to the deck for the first coffee, the same view still keeping you company.\n\nAround lunchtime, walk a few steps down to the edge of the ria and catch the boat that takes you to the Island Beach in just minutes. White sand, no crowds, calm, clear water. Return at the end of the afternoon — BBQ in the garden, table set, the ria now at sunset.\n\nA 3-bedroom villa on two floors, with a balcony in the master bedroom over the ria, a garden with BBQ and a deck with outdoor seating. Full kitchen, living room with fireplace, two bathrooms.\n\nDesigned for groups of friends, two couples, multi-generational families or work retreats. For those who prefer space and quiet.",
     "groundFloor": "Ground Floor",
     "groundFloorDesc": "Living room with fireplace, fully equipped kitchen, 1 bedroom with 2 single beds (90x200cm) and bathroom with shower.",
     "firstFloor": "First Floor",
@@ -126,7 +126,36 @@
     "sunsetView": "Sunset",
     "beachView": "Beach View",
     "entrance": "Entrance",
-    "filter_area": "Area"
+    "filter_area": "Area",
+    "previous": "Previous",
+    "next": "Next",
+    "captions": {
+      "aerial": "The villa and the Ria Formosa from above",
+      "garden": "Garden facing the ria",
+      "entrance": "Front entrance",
+      "deck": "Deck with table and loungers",
+      "deckHouse": "Deck and master bedroom balcony",
+      "livingKitchen": "Living room, open to the kitchen",
+      "livingGarden": "Living room opening onto the deck",
+      "livingFireplace": "Living room with fireplace",
+      "livingSofa": "Living room sofa",
+      "masterBedroom": "Master bedroom with balcony",
+      "balcony": "Master bedroom balcony",
+      "doubleBedroom": "Double bedroom",
+      "twinBedroom": "Twin bedroom",
+      "dining": "Dining area",
+      "diningNook": "Reading corner by the garden",
+      "kitchen": "Fully equipped kitchen",
+      "kitchenBar": "Kitchen breakfast bar",
+      "bathroom": "Bathroom with shower",
+      "beach": "Cabanas beach",
+      "beachBoat": "Arriving at the beach by boat",
+      "boatRide": "Crossing the ria",
+      "riaBoats": "Boats and kayaks on the ria",
+      "sunset": "Sunset over the ria",
+      "moon": "Moonlight in Cabanas"
+    },
+    "loading": "Loading photos"
   },
   "location": {
     "title": "Location",
@@ -190,7 +219,9 @@
       "activitiesDesc": "Ria Formosa boat trips, kayaking, cycling, hiking in the natural park",
       "culture": "Culture",
       "cultureDesc": "Tavira historic center, Tavira Castle, Santa Maria Church, Roman Bridge"
-    }
+    },
+    "loadMap": "Load map",
+    "mapNote": "The interactive map comes from Google and may set cookies."
   },
   "pricing": {
     "title": "Pricing",
@@ -203,10 +234,10 @@
     "highSeasonPeriod": "Jul - Sep",
     "perNight": "/night",
     "minimumStay": "Minimum stay: 1 night (7 nights in high season)",
-    "cleaningFee": "Cleaning fee: included",
+    "cleaningFee": "Cleaning fee: {fee} per stay",
     "inquiryTitle": "Request a Booking",
     "inquirySubtitle": "Fill in the form and we will reply within 24 hours",
-    "availabilityNote": "Prices may vary depending on the season and length of stay. Contact us for a personalized quote.",
+    "availabilityNote": "The total above is what you pay: nights, discount, cleaning and any extras you pick.",
     "discountsAvailable": "Long-stay discounts available",
     "discountWeekly": "7+ nights: -{percent}%",
     "discountBiweekly": "14+ nights: -{percent}%",
@@ -225,7 +256,6 @@
     "minNightsShortPlural": "Min. {count} nights",
     "checkInSaturday": "Saturday check-in",
     "checkInFlexible": "Flexible check-in",
-    "longStayHint": "up to -25% on long stays",
     "discountsTitle": "Long-Stay Discounts",
     "discountsSubtitle": "The longer you stay, the less you pay per night",
     "discount7Title": "7+ Nights",
@@ -238,13 +268,14 @@
     "availabilityTitle": "Check Availability",
     "availabilitySubtitle": "Select your dates and see the price in real time",
     "pricingTableTitle": "Seasonal Rates",
-    "pricingTableSubtitle": "Transparent pricing, no surprises",
+    "pricingTableSubtitle": "The cleaning fee is added once per stay",
     "reserveNow": "Book Now",
     "trustTitle": "Book with confidence",
     "trustSecure": "Secure Payment",
     "trustInstant": "Instant Confirmation",
     "trustSupport": "24h Support",
-    "heroLongStayHint": "Save up to {percent}% on long stays"
+    "heroLongStayHint": "Save up to {percent}% on long stays",
+    "startingIn": "In {month}, from"
   },
   "discounts": {
     "title": "Long-stay discounts",
@@ -254,12 +285,14 @@
     "off": "off",
     "eyebrow": "Long stays",
     "subtitle": "The longer you stay, the less you pay per night.",
-    "saveLabel": "Save {amount}€",
-    "saveHint": "{nights} nights at {price}€/night",
+    "saveLabel": "Save {amount}",
+    "saveHint": "{nights} nights at {price} in {month}",
     "cta": "Check availability",
-    "footnote": "Discounts based on the current season rate. Applied automatically.",
-    "addNightsNudge": "Add {count} more night(s) to unlock −{percent}% — save an extra {amount}€.",
-    "cleaningIncluded": "Weekly cleaning available (optional)"
+    "footnote": "Worked out at the {month} rate. The discount applies automatically; cleaning ({fee}) is added on top.",
+    "addNightsNudge": "Add {count} more night(s) to unlock −{percent}% — save an extra {amount}.",
+    "cleaningIncluded": "Weekly cleaning available (optional)",
+    "forMonth": "Longer stays in {month}",
+    "fromNights": "{nights}+ nights"
   },
   "midStayCleaning": {
     "label": "Weekly mid-stay cleaning",
@@ -281,25 +314,30 @@
     "name": "Name",
     "email": "Email",
     "phone": "Phone",
-    "checkIn": "Check-in Date",
-    "checkOut": "Check-out Date",
     "guests": "Number of guests",
     "message": "Message",
-    "submit": "Send Inquiry",
     "sending": "Sending...",
-    "success": "Message sent successfully! We will get back to you shortly.",
     "namePlaceholder": "Your name",
     "emailPlaceholder": "your@email.com",
-    "phonePlaceholder": "+351 912 345 678",
+    "phonePlaceholder": "+44 7700 900123",
     "messagePlaceholder": "Tell us about your stay...",
     "cribLabel": "I need a baby crib",
     "cribDesc": "We provide a baby crib at no extra cost",
     "cribRequested": "Crib requested",
-    "cancellationTitle": "Free cancellation up to 14 days before check-in",
-    "cancellationDesc": "After this period, the conditions described in the Terms and Conditions apply.",
-    "paymentDeadlineTitle": "Instant confirmation",
-    "paymentDeadlineDesc": "Pay by card or MB WAY. Your booking is confirmed as soon as payment is complete.",
-    "acceptTerms": "I have read and accept the <terms>Terms and Conditions</terms> and the <privacy>Privacy Policy</privacy>. I authorize the processing of my data to manage this booking request."
+    "acceptTerms": "I have read and accept the <terms>Terms and Conditions</terms> and the <privacy>Privacy Policy</privacy>. I authorize the processing of my data to manage this booking request.",
+    "guestsShort": "Guests",
+    "guestsCount": "{count, plural, one {# guest} other {# guests}}",
+    "chooseDates": "Choose your dates",
+    "continue": "Continue",
+    "yourDetails": "Your details",
+    "country": "Country",
+    "countryPlaceholder": "Choose your country",
+    "unpriced": "We haven't published a rate for these dates yet. Message us and we'll send you a quote.",
+    "errorTaken": "Those dates have just been taken. Please pick others in the calendar.",
+    "errorNotOpen": "Those dates aren't on sale yet. Message us on WhatsApp.",
+    "errorGeneric": "The booking didn't go through and nothing was charged. Try again, or message us on WhatsApp.",
+    "submit": "Send Inquiry",
+    "success": "Message sent successfully! We will get back to you shortly."
   },
   "faq": {
     "title": "FAQ",
@@ -319,11 +357,13 @@
     "q7": "Is the kitchen equipped?",
     "a7": "Yes, the kitchen is fully equipped with a stove, fridge, microwave, coffee machine, air fryer, toaster, dishwasher and all necessary utensils.",
     "q8": "What is the cancellation policy?",
-    "a8": "We offer free cancellation up to 14 days before check-in. Contact us for more details about the cancellation policy.",
+    "a8": "Free cancellation up to 14 days before check-in. Between 14 and 7 days before, we refund 50%; with less than 7 days there is no refund. Money goes back to the same payment method within 5 to 10 business days.",
     "q9": "Are there supermarkets nearby?",
     "a9": "Yes, there are mini-markets in Cabanas de Tavira within a 5-minute walk. For larger shopping, there are supermarkets in Tavira (3.5 km).",
     "q10": "Do you provide bed linen and towels?",
-    "a10": "Yes, we provide bed linen and bath towels. Beach towels are not included — we recommend bringing your own."
+    "a10": "Yes, we provide bed linen and bath towels. Beach towels are not included — we recommend bringing your own.",
+    "q11": "Is cleaning included in the price?",
+    "a11": "No. The final cleaning is added once per stay: {fee} for most of the year and {highFee} in high season. It is in the total you see before paying. For stays of 14 nights or more you can add weekly cleanings."
   },
   "reviews": {
     "title": "Reviews",
@@ -341,7 +381,8 @@
     "review3Name": "Vasco",
     "review3Country": "Portugal",
     "review3Text": "Villa with all the amenities for a holiday. Well located, about a 10-minute walk from the center of Cabanas. The owner (Bruno) is always available and helpful.",
-    "review3Rating": "9.2"
+    "review3Rating": "9.2",
+    "translated": "Translated from the original"
   },
   "footer": {
     "license": "License AL 120108/AL",
@@ -349,11 +390,14 @@
     "rights": "All rights reserved",
     "privacy": "Privacy Policy",
     "terms": "Terms and Conditions",
-    "followFacebook": "Follow us on Facebook"
+    "followFacebook": "Follow us on Facebook",
+    "links": "Explore",
+    "legal": "Legal",
+    "callCost": "(call to a Portuguese mobile number)"
   },
   "cookies": {
     "title": "We use cookies",
-    "description": "We use cookies to improve your experience. You can choose which cookies to accept.",
+    "description": "Necessary cookies are always on. With your permission we also use analytics and advertising cookies.",
     "acceptAll": "Accept all",
     "rejectAll": "Necessary only",
     "customize": "Customize",
@@ -416,7 +460,13 @@
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "minNightsWarning": "Minimum stay of {count} nights",
-    "holiday": "Holiday"
+    "holiday": "Holiday",
+    "available": "Available",
+    "yourDates": "Your dates",
+    "checkoutOnly": "Check-out only",
+    "perNight": "per night",
+    "priceNote": "Price per night, for the whole villa",
+    "nightsCount": "{count, plural, one {# night} other {# nights}}"
   },
   "priceBreakdown": {
     "title": "Price details",
@@ -431,9 +481,10 @@
     "bringingDog": "I'm bringing a dog",
     "extras": "Extras",
     "midStayTitle": "Mid-stay cleaning",
-    "midStayHint": "{price}€ per cleaning, with fresh bed linen and towels. Pick the weeks; we'll agree the exact day with you.",
+    "midStayHint": "{price} per cleaning, with fresh bed linen and towels. Pick the weeks; we'll agree the exact day with you.",
     "weekN": "Week {n}",
-    "petHint": "{fee}€ pet cleaning fee. Plus a {deposit}€ deposit, which we refund at the end of your stay."
+    "petHint": "{fee} pet cleaning fee. Plus a {deposit} deposit, which we refund at the end of your stay.",
+    "payNow": "Book and pay {amount}"
   },
   "host": {
     "title": "Your host",
@@ -472,5 +523,25 @@
   },
   "channelRatings": {
     "reviews": "{count, plural, one {# review} other {# reviews}}"
+  },
+  "payBox": {
+    "dueToday": "To pay today",
+    "paidInFull": "This is the full amount. There's nothing more to pay on arrival.",
+    "restLater": "The remaining {amount} is due on arrival.",
+    "gbp": "About {amount} at today’s reference rate; you are charged in euros.",
+    "freeUntil": "Free cancellation until {date}.",
+    "afterFree": "After that we refund 50% up to 7 days before arrival, and nothing later.",
+    "halfUntil": "Cancel by {date} and we refund 50%.",
+    "noRefund": "Arrival is less than 7 days away, so this booking is non-refundable.",
+    "refundTime": "Refunds go back to the same payment method within 5 to 10 business days.",
+    "noDeposit": "No security deposit.",
+    "depositDog": "Includes a {amount} deposit for your dog, refunded after checkout.",
+    "touristTax": "Tourist tax: Tavira does not currently charge one.",
+    "payment": "Secure payment through Stripe by card. Apple Pay and Google Pay appear on supported devices."
+  },
+  "whatsapp": {
+    "label": "WhatsApp",
+    "message": "Hello, I'm interested in Villa Solria.",
+    "messageDates": "Hello, I'm interested in Villa Solria from {checkIn} to {checkOut}, for {guests, plural, one {# guest} other {# guests}}."
   }
 }

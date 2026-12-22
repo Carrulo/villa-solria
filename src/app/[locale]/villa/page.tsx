@@ -1,5 +1,4 @@
 import { pageMetadata } from '@/lib/seo';
-import { useTranslations } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
 import AmenityIcon from '@/components/AmenityIcon';
@@ -90,6 +89,7 @@ async function getVillaSlots(): Promise<VillaSlots> {
 
 export default async function VillaPage() {
   const t = await getTranslations('villa');
+  const g = await getTranslations('gallery');
   const slots = await getVillaSlots();
   const heroUrl = slots.hero;
 
@@ -129,7 +129,7 @@ export default async function VillaPage() {
       <div className="relative h-[40vh] lg:h-[50vh] w-full">
         <Image
           src={heroUrl}
-          alt="Villa Solria"
+          alt={g('captions.aerial')}
           fill
           priority
           className="object-cover"
@@ -170,14 +170,14 @@ export default async function VillaPage() {
               <div className="relative aspect-[4/3] rounded-xl overflow-hidden">
                 <RotatingImage
                   urls={slots.livingCarousel}
-                  alt="Sala / sala de jantar"
+                  alt={g('captions.livingKitchen')}
                   sizes="(max-width: 1024px) 50vw, 25vw"
                 />
               </div>
               <div className="relative aspect-[4/3] rounded-xl overflow-hidden">
                 <RotatingImage
                   urls={slots.kitchenCarousel}
-                  alt="Cozinha"
+                  alt={g('captions.kitchen')}
                   sizes="(max-width: 1024px) 50vw, 25vw"
                 />
               </div>
@@ -190,7 +190,7 @@ export default async function VillaPage() {
               <div className="relative aspect-[4/3] rounded-xl overflow-hidden">
                 <Image
                   src={slots.bedroom1}
-                  alt="Master bedroom"
+                  alt={g('captions.masterBedroom')}
                   fill
                   className="object-cover"
                   sizes="(max-width: 1024px) 50vw, 25vw"
@@ -199,7 +199,7 @@ export default async function VillaPage() {
               <div className="relative aspect-[4/3] rounded-xl overflow-hidden">
                 <RotatingImage
                   urls={slots.bedroom2Carousel}
-                  alt="Other bedrooms"
+                  alt={g('captions.doubleBedroom')}
                   sizes="(max-width: 1024px) 50vw, 25vw"
                 />
               </div>
@@ -225,7 +225,7 @@ export default async function VillaPage() {
             <div className="relative aspect-[4/3] lg:aspect-auto rounded-xl overflow-hidden">
               <Image
                 src={slots.outdoor1}
-                alt="Garden"
+                alt={g('captions.deck')}
                 fill
                 className="object-cover"
                 sizes="(max-width: 1024px) 100vw, 33vw"
@@ -234,7 +234,7 @@ export default async function VillaPage() {
             <div className="relative aspect-[4/3] lg:aspect-auto rounded-xl overflow-hidden">
               <RotatingImage
                 urls={slots.outdoor2Carousel}
-                alt="Outdoor"
+                alt={g('captions.garden')}
                 sizes="(max-width: 1024px) 100vw, 33vw"
               />
             </div>
