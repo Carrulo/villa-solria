@@ -17,6 +17,8 @@ const CLIENT_ID = "8a49b946-f3c5-4c6e-9fe9-42f01f9ad380";
 const SCOPE = "https://graph.microsoft.com/Mail.Read offline_access";
 const TOKEN_FILE = path.join(dir, "ms-token.json");
 const STATE_FILE = path.join(dir, "mail-state.json");
+const ALERT_FILE = path.join(dir, "mail-alert.json");
+const ALERT_EVERY_MS = 6 * 3600 * 1000;
 const BACKFILL_FROM = "2026-04-01T00:00:00Z";
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
@@ -243,9 +245,19 @@ async function main() {
      on conflict (name) do update set ${ok ? "beat_at = now()," : ""} detail = excluded.detail`,
     [JSON.stringify({ ...counts, alerts })]
   );
-  if (alerts.length && process.env.OWNER_WHATSAPP) {
+  // A failure repeats on every run until someone fixes it: warn once, then every 6 h.
+  let toSend = alerts;
+  if (ok) {
+    fs.rmSync(ALERT_FILE, { force: true });
+  } else {
+    let lastAt = 0;
+    try { lastAt = JSON.parse(fs.readFileSync(ALERT_FILE, "utf8")).at || 0; } catch {}
+    if (Date.now() - lastAt < ALERT_EVERY_MS) toSend = alerts.filter((a) => !a.startsWith("Leitor de emails falhou"));
+    else fs.writeFileSync(ALERT_FILE, JSON.stringify({ at: Date.now() }));
+  }
+  if (toSend.length && process.env.OWNER_WHATSAPP) {
     await db.query(`insert into whatsapp_outbox (to_phone, body) values ($1, $2)`,
-      [process.env.OWNER_WHATSAPP, "⚠️ Villa Solria — emails das plataformas\n\n" + alerts.join("\n")]);
+      [process.env.OWNER_WHATSAPP, "⚠️ Villa Solria — emails das plataformas\n\n" + toSend.join("\n")]);
   }
   log(JSON.stringify(counts), alerts.length ? alerts : "");
   await db.end();
